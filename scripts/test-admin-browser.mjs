@@ -100,7 +100,7 @@ try {
   });
   assert.equal(await page.locator('#monthlyFile').evaluate(el=>el.files.length),0,
     'active SVG content cannot be submitted as a public poster');
-  assert.match(await page.locator('#monthlyStatus').textContent(),/supported image or PDF/);
+  assert.match(await page.locator('#monthlyStatus').textContent(),/SVG files cannot be uploaded/);
   await page.locator('#monthlyFile').setInputFiles([]);
   await page.locator('#monthlyCancel').click();
   assert.equal(await page.locator('#monthlyDialog').isVisible(),false);
@@ -371,7 +371,7 @@ try {
   assert.equal(await linkedPage.locator('#previewHeaderImage').isVisible(),true);
 
   assert.equal(await linkedPage.locator('#visibility').isDisabled(),true);
-  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /Current privacy: Private/);
+  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /Visibility: Private/);
   const scopeGeometry = await linkedPage.locator('#scopeBox').evaluate(fieldset => ({
     height:fieldset.getBoundingClientRect().height,
     labels:[...fieldset.querySelectorAll('.scope-option')].map(label=>{
@@ -409,7 +409,7 @@ try {
       !document.getElementById('visibility').disabled &&
       document.getElementById('visibility').value==='private';
   });
-  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /every event in the series/);
+  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /all dates/);
   assert.equal(await linkedPage.locator('#startDate').inputValue(),
     await linkedPage.evaluate(() => new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())),
     'the date clicked must stay visible when switching to All in series');
@@ -419,7 +419,7 @@ try {
   assert.equal(await linkedPage.locator('.attachment-remove').count(),1);
   await linkedPage.locator('.attachment-remove').first().click();
   assert.equal(await linkedPage.locator('#appConfirmDialog').isVisible(),true);
-  assert.match(await linkedPage.locator('#appConfirmMessage').textContent(),/original stays in Google Drive/);
+  assert.match(await linkedPage.locator('#appConfirmMessage').textContent(),/file will stay in Google Drive/);
   await linkedPage.locator('#appConfirmCancel').click();
   assert.equal(await linkedPage.locator('#attachmentList .attachment-item').count(),1,'cancel keeps attachment');
   await linkedPage.locator('.attachment-remove').first().click();
@@ -439,7 +439,7 @@ try {
   await linkedPage.locator('#save').click();
   assert.equal(await linkedPage.locator('#appNotice').isVisible(),true,'an upload error is shown in-app');
   assert.equal(await linkedPage.locator('#appNotice').getAttribute('data-kind'),'error');
-  assert.match(await linkedPage.locator('#appNoticeText').textContent(),/Drive upload folder is not configured/);
+  assert.match(await linkedPage.locator('#appNoticeText').textContent(),/image upload folder has not been set up/);
   await linkedPage.locator('#appNoticeClose').click();
   assert.equal(await linkedPage.locator('#appNotice').isVisible(),false,'error notification can be dismissed');
   await linkedPage.close();
@@ -527,7 +527,7 @@ try {
     await savePage.locator('#save').click();
     await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
     assert.match(await savePage.locator('#appConfirmMessage').textContent(),
-      scope==='series'?/all occurrences in the series/:/from the selected date onward/);
+      scope==='series'?/all dates, including past ones/:/Earlier dates keep their picture/);
     // Only one confirmation must be required to save and attach the image.
     await savePage.locator('#appConfirmYes').click();
     await savePage.locator('#editorDialog').waitFor({state:'hidden',timeout:12000});

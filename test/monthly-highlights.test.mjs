@@ -79,6 +79,6 @@ test('large image uploads have a client-side optimisation switch and safe fallba
  assert.match(editor,/async function optimiseUpload\(\)/);
  assert.match(editor,/canvas\.toBlob\(resolve,'image\/webp',0\.88\)/);
  assert.match(editor,/await optimiseUpload\(\)/);
- assert.match(editor,/original image\./);
+ assert.match(editor,/original file on your device is unchanged/);
  assert.doesNotMatch(backend,/Drive\.Files\.get\(EDITOR_UPLOAD_FOLDER_ID/);
 });

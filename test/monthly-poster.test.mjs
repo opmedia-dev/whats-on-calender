@@ -76,8 +76,8 @@ test('editor enforces monthly notice date and safe raster/PDF formats, keeping p
  assert.equal(normal.body.extendedProperties.shared.woFeatured,'false');
  assert.equal(normal.body.start.date,'2026-11-01');
  assert.throws(()=>env.normalise_({...form,startDate:'2026-11-02',endDate:'2026-11-02'}),/first day/);
- assert.throws(()=>env.normalise_({...form,visibility:'private'}),/publicly visible/);
- assert.throws(()=>env.normalise_({...form,repeat:'weekly'}),/non-repeating/);
+ assert.throws(()=>env.normalise_({...form,visibility:'private'}),/must be public/);
+ assert.throws(()=>env.normalise_({...form,repeat:'weekly'}),/cannot repeat/);
  assert.match(editor,/id="newMonthly"/);
  assert.match(editor,/id="monthlyDialog"/);
  assert.match(editor,/id="monthlyThisMonth"/);
@@ -166,7 +166,7 @@ test('dedicated save replaces one monthly file, preserves past months and reject
  assert.equal(actions[1].body.attachments.length,1,'replacing a poster removes old attachment from record');
  assert.equal(actions[1].body.attachments[0].mimeType,'application/pdf');
  assert.throws(()=>context.editorSaveMonthlyPoster({
-  month:'2026-11',revision:'r1',attachment:blob('late.png','image/png')}),/changed/);
+  month:'2026-11',revision:'r1',attachment:blob('late.png','image/png')}),/was replaced/);
  // All supported raster formats can replace a monthly poster, not just PNG.
  for (const [name,mime] of [
   ['poster.jpg','image/jpeg'],['poster.webp','image/webp'],['poster.gif','image/gif'],
@@ -181,11 +181,11 @@ test('dedicated save replaces one monthly file, preserves past months and reject
  // client conversion. Rejecting unconverted files prevents silent publish loss.
  for(const mime of ['image/bmp','image/heic','image/heif']){
   assert.throws(()=>context.editorSaveMonthlyPoster({
-   month:'2026-11',revision:'r2',attachment:blob('unconverted',mime)}),/Convert this image to WebP/);
+   month:'2026-11',revision:'r2',attachment:blob('unconverted',mime)}),/must be converted to WebP/);
  }
   // SVG is active content and must never be accepted as a public attachment.
  assert.throws(()=>context.editorSaveMonthlyPoster({
-  month:'2026-11',revision:'r2',attachment:blob('unsafe.svg','image/svg+xml')}),/supported image or PDF/);
+  month:'2026-11',revision:'r2',attachment:blob('unsafe.svg','image/svg+xml')}),/another supported picture/);
  assert.throws(()=>context.editorGetMonthlyPoster('2026-13'),/valid month/);
  const listed=context.editorListEvents('2026-11-01','2026-11-30');
  assert.equal(listed.length,0,'monthly poster is invisible in normal calendar editor');

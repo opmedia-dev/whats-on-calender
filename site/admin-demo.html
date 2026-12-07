@@ -503,10 +503,10 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
 </style>
 </head>
 <body>
-<header class="app-topbar"><div class="brand"><span class="brand-monogram" aria-hidden="true">SJ</span><div class="brand-copy"><strong>St John's · What's On</strong><small>Parish events workspace</small></div><div class="header-meta"><div class="header-sync" title="Estimated external refresh check; site publishing happens when content changes"><span class="sync-light" aria-hidden="true"></span><span class="header-sync-caption">Next check</span><strong id="refresh-countdown" role="timer" aria-live="off">calculating…</strong><span id="refresh-time" class="header-sync-time">—</span><a id="refresh-history" href="https://github.com/opmedia-dev/whats-on-calender/actions/workflows/deploy.yml" target="_blank" rel="noopener noreferrer" title="View refresh history" aria-label="View refresh history">↗</a></div><span id="connection">Connecting…</span></div></div></header>
+<header class="app-topbar"><div class="brand"><span class="brand-monogram" aria-hidden="true">SJ</span><div class="brand-copy"><strong>St John's · What's On</strong><small>Parish calendar editor</small></div><div class="header-meta"><div class="header-sync" title="Estimated external refresh check; site publishing happens when content changes"><span class="sync-light" aria-hidden="true"></span><span class="header-sync-caption">Next check</span><strong id="refresh-countdown" role="timer" aria-live="off">calculating…</strong><span id="refresh-time" class="header-sync-time">—</span><a id="refresh-history" href="https://github.com/opmedia-dev/whats-on-calender/actions/workflows/deploy.yml" target="_blank" rel="noopener noreferrer" title="View refresh history" aria-label="View refresh history">↗</a></div><span id="connection">Connecting…</span></div></div></header>
 <main class="workspace">
-<div class="workspace-intro"><div><p class="eyebrow">Event management</p><h1>Events</h1><p class="sub">Plan parish activities, manage information and preview how each event will appear online.</p></div>
- <div class="workspace-actions"><button id="refresh" type="button" class="btn">↻ Refresh events</button><button id="newMonthly" type="button" class="btn">Monthly poster</button><button id="newEvent" type="button" class="btn primary">+ Create event</button></div></div>
+<div class="workspace-intro"><div><p class="eyebrow">Event management</p><h1>Events</h1><p class="sub">Add parish events, update their details and check how they'll look on the website.</p></div>
+ <div class="workspace-actions"><button id="refresh" type="button" class="btn">↻ Reload events</button><button id="newMonthly" type="button" class="btn">Monthly poster</button><button id="newEvent" type="button" class="btn primary">+ Create event</button></div></div>
 <div class="workspace-grid">
 <section class="panel cal-panel">
  <div class="panel-body">
@@ -526,36 +526,36 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
   <p class="help">Select a day to create an event, or select an existing event to edit it.</p>
  </div>
 </section>
-<aside class="panel agenda-panel" aria-labelledby="agendaHeading"><div class="panel-heading"><h2 id="agendaHeading">Events in this view</h2><p>Open and edit events directly from this list.</p></div><div class="panel-body"><p id="agendaCount" class="agenda-count">Loading…</p><p id="demoRecurringHint" class="demo-recurring-hint" hidden>Demo tip: open <strong>Choir Practice</strong> (weekly) or <strong>Community Craft Circle</strong> (custom repeat) to explore recurring-event options.</p><div id="agendaList" class="agenda-list" aria-live="polite"></div></div></aside>
+<aside class="panel agenda-panel" aria-labelledby="agendaHeading"><div class="panel-heading"><h2 id="agendaHeading">Events shown</h2><p>Choose an event here to edit it.</p></div><div class="panel-body"><p id="agendaCount" class="agenda-count">Loading…</p><p id="demoRecurringHint" class="demo-recurring-hint" hidden>Demo tip: open <strong>Choir Practice</strong> (weekly) or <strong>Community Craft Circle</strong> (custom repeat) to explore recurring-event options.</p><div id="agendaList" class="agenda-list" aria-live="polite"></div></div></aside>
 </div>
 </main>
 <dialog id="editorDialog" class="editor-dialog" aria-labelledby="dialogTitle">
- <div class="dialog-bar"><div><span class="dialog-kicker">Event editor</span><h2 id="dialogTitle">Event details</h2><p>Changes are not published until you save.</p></div><button id="closeEditor" type="button" class="dialog-close" aria-label="Close event editor">✕ Close</button></div>
+ <div class="dialog-bar"><div><span class="dialog-kicker">Event editor</span><h2 id="dialogTitle">Event details</h2><p>Changes appear on the website after its next update.</p></div><button id="closeEditor" type="button" class="dialog-close" aria-label="Close event editor">✕ Close</button></div>
 <div class="layout">
  <section class="panel">
-  <div class="panel-heading"><h2>Event details</h2><p>Updates save to the existing parish Google Calendar.</p></div>
+  <div class="panel-heading"><h2>Event details</h2><p>Changes are saved to the parish calendar.</p></div>
   <div class="panel-body">
    <form id="eventForm" novalidate>
-    <fieldset id="scopeBox" hidden><legend>Recurring event: editing scope</legend>
+    <fieldset id="scopeBox" hidden><legend>Which dates should change?</legend>
      <div class="scope-options">
-      <label class="scope-option"><input type="radio" name="scope" value="occurrence" checked><span>This event only</span></label>
-      <label class="scope-option"><input type="radio" name="scope" value="following"><span>This event and future events</span></label>
-      <label class="scope-option"><input type="radio" name="scope" value="series"><span>All events in the series</span></label>
+      <label class="scope-option"><input type="radio" name="scope" value="occurrence" checked><span>Just this date</span></label>
+      <label class="scope-option"><input type="radio" name="scope" value="following"><span>From this date onwards</span></label>
+      <label class="scope-option"><input type="radio" name="scope" value="series"><span>All dates, including past ones</span></label>
      </div>
-     <p class="muted">For future events, the repeating series is split at this date. Earlier dates remain unchanged. Complex repeats may require editing in Google Calendar.</p>
+     <p class="muted">Changing the picture from this date keeps the event dates as they are. To change other details, you may need Google Calendar.</p>
     </fieldset>
-    <div class="form-group-heading first"><span class="section-number" aria-hidden="true">01</span><div><h3>Event essentials</h3><p>Title, category, date and time</p></div></div>
+    <div class="form-group-heading first"><span class="section-number" aria-hidden="true">01</span><div><h3>About the event</h3><p>Name, category, date and time</p></div></div>
     <div class="field"><label for="title">Event title</label><input id="title" required maxlength="180" placeholder="e.g. Community Coffee Morning"></div>
     <div class="two">
      <div class="field"><label for="category">Event category</label><select id="category">
       <option value="general">General</option><option value="worship">Worship & services</option><option value="community">Community</option>
       <option value="music">Music</option><option value="families">Children & families</option>
       <option value="heritage">Heritage & talks</option><option value="fundraising">Fundraising</option>
-     </select><small id="categoryHint">Used for the category placeholder preview.</small></div>
+     </select><small id="categoryHint">Used when an event has no picture.</small></div>
      <div class="field"><label for="repeat">Repeats</label><select id="repeat">
       <option value="none">Does not repeat</option><option value="weekly">Weekly</option>
-      <option value="monthly">Monthly</option><option value="custom">Custom…</option><option value="keep" hidden>Keep existing advanced pattern</option>
-     </select><small id="repeatHint">Custom intervals, weekdays and end conditions.</small></div>
+      <option value="monthly">Monthly</option><option value="custom">Custom…</option><option value="keep" hidden>Keep current repeat pattern</option>
+     </select><small id="repeatHint">How often should it repeat?</small></div>
     </div>
     <div id="customRepeat" class="repeat-config" hidden>
      <div class="repeat-row">
@@ -584,7 +584,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
       <div class="field" id="repeatUntilField" hidden><label for="repeatUntil">Last date</label><input id="repeatUntil" type="date"></div>
       <div class="field" id="repeatCountField" hidden><label for="repeatCount">Occurrences</label><input id="repeatCount" type="number" min="1" max="999" value="10"></div>
      </div>
-     <p class="help">For example: every 2 weeks on Tuesday and Thursday, ending after 12 occurrences. Existing complex rules can be kept unchanged.</p>
+     <p class="help">For example: every two weeks on Tuesday and Thursday, for 12 events.</p>
     </div>
     <div class="two">
      <div class="field"><label for="startDate">Start date</label><input id="startDate" required type="date"></div>
@@ -597,20 +597,20 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
      <div class="field"><label for="endTime">End time</label><input id="endTime" type="time" required></div>
     </div>
     <div class="field"><label for="location">Location</label><input id="location" maxlength="1000" placeholder="Church, hall or another venue"></div>
-    <div class="form-group-heading"><span class="section-number" aria-hidden="true">02</span><div><h3>Publishing</h3><p>Privacy and homepage visibility</p></div></div>
-    <div class="field"><label for="visibility">Event visibility</label>
+    <div class="form-group-heading"><span class="section-number" aria-hidden="true">02</span><div><h3>Visibility</h3><p>Who can see the event?</p></div></div>
+    <div class="field"><label for="visibility">Visibility</label>
      <select id="visibility">
-      <option value="default">Normal (calendar default)</option>
+      <option value="default">Use the calendar's usual setting</option>
       <option value="public">Public</option>
-      <option value="private">Private — hide from all public What’s On displays</option>
+      <option value="private">Private (keep off the parish website)</option>
      </select>
-     <small id="visibilityHint">Private events stay visible to authorised editors but are excluded from all public What's On displays after the next sync.</small>
+     <small id="visibilityHint">Private events stay in the calendar but are hidden from the website.</small>
     </div>
      <div class="featured-setting"><label class="check" for="featured"><input id="featured" type="checkbox"> <strong>Feature this event</strong></label>
-      <p class="help">Show this event in the homepage banner and What's On Highlights. Other events remain in the calendar and full listings. For recurring events, choose whether this applies to one date or the whole series.</p>
+      <p class="help">Show this event in the banner and Highlights. It will still appear in the calendar if unticked.</p>
      </div>
      
-    <div class="form-group-heading"><span class="section-number" aria-hidden="true">03</span><div><h3>Description</h3><p>Information for visitors</p></div></div>
+    <div class="form-group-heading"><span class="section-number" aria-hidden="true">03</span><div><h3>Description</h3><p>What visitors need to know</p></div></div>
     <div class="field"><label id="descriptionLabel" for="description">Description</label>
      <div class="formatbar" role="toolbar" aria-label="Text formatting">
       <button type="button" data-format="bold" aria-label="Bold"><strong>B</strong></button>
@@ -620,16 +620,16 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
       <button type="button" data-format="createLink">Link</button>
      </div>
      <div id="description" class="rich-editor" contenteditable="true" role="textbox" aria-labelledby="descriptionLabel" aria-multiline="true" data-placeholder="Event details for visitors…"></div>
-     <p class="help">Use the toolbar for bold, italic, lists and links. Formatting is retained in Google Calendar.</p>
+     <p class="help">Use the toolbar to add bold text, lists or links. These will be saved with the event.</p>
     </div>
-    <div class="form-group-heading"><span class="section-number" aria-hidden="true">04</span><div><h3>Images &amp; documents</h3><p>Photos, attachments and positioning</p></div></div>
+    <div class="form-group-heading"><span class="section-number" aria-hidden="true">04</span><div><h3>Pictures and files</h3><p>Add photos or documents</p></div></div>
     <div class="field attachments-field">
-     <label>Event images and attachments</label>
-     <p class="help">Select a header image for event cards. Other images appear in the gallery; documents appear under Downloads.</p>
+     <label>Files already attached</label>
+     <p class="help">The main picture appears on event cards. Other photos go in the gallery; documents appear under Downloads.</p>
      <div id="attachmentList" class="attachment-list"><span class="muted">No attachments yet</span></div>
-     <p id="headerImageHint" class="help">No image selected. The first attached image will be used automatically.</p>
+     <p id="headerImageHint" class="help">No main picture chosen. Older events may use the first attached photo.</p>
      <div id="imageFocusControls" class="crop-editor" hidden>
-      <div class="crop-editor-header"><strong>Position header image</strong><small>Drag the picture in the preview for fine adjustments, or choose a quick position.</small></div>
+      <div class="crop-editor-header"><strong>Picture position</strong><small>Drag the picture, or choose a position below.</small></div>
       <div class="crop-position-row">
        <div class="crop-pad" role="group" aria-label="Header image position">
        <button type="button" data-focus="0,0" title="Top left" aria-label="Top left" aria-pressed="false">↖</button>
@@ -642,7 +642,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
        <button type="button" data-focus="50,100" title="Bottom centre" aria-label="Bottom centre" aria-pressed="false">↓</button>
        <button type="button" data-focus="100,100" title="Bottom right" aria-label="Bottom right" aria-pressed="false">↘</button>
        </div>
-       <p class="help">The preview shows the crop on event cards. The original full image remains in event details. Save event to keep this position.</p>
+       <p class="help">Only the picture crop changes. The full photo stays available. Save to keep this position.</p>
       </div>
      </div>
     </div>
@@ -652,29 +652,29 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
     <input type="hidden" name="editScope" id="uploadEditScope" value="occurrence">
      <input type="hidden" name="eventRevision" id="uploadEventRevision">
      <input type="hidden" name="imageFocus" id="uploadImageFocus">
-    <div class="upload-heading"><strong>Add an image or attachment</strong><small>Images, PDF, Word or Excel · Up to 8 MB</small></div>
+    <div class="upload-heading"><strong>Add a picture or file</strong><small>Images and documents, up to 8 MB each</small></div>
     <div class="upload-dropzone" id="uploadDropzone">
      <input type="file" name="attachment" id="uploadAttachment" class="upload-file-input" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/bmp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.avif,.tif,.tiff,.bmp,.heic,.heif,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.txt">
      <label for="uploadAttachment" class="upload-drop-target">
       <span class="upload-drop-symbol" aria-hidden="true">＋</span>
-      <strong>Choose a file or drop it here</strong>
-      <small>Files are added when you save the event</small>
+      <strong>Choose a file, or drop one here</strong>
+      <small>The file uploads when you save</small>
      </label>
     </div>
     <div id="uploadSelected" class="upload-selected" hidden>
      <div class="upload-selected-info"><strong id="uploadSelectedName"></strong><small id="uploadSelectedMeta"></small></div>
      <button type="button" id="uploadClear" class="upload-clear">Remove</button>
     </div>
-    <div class="upload-placement"><label for="imageRole">Image placement</label>
-     <select id="imageRole" name="imageRole"><option value="header">Use as event header</option><option value="gallery">Add to gallery</option></select>
+    <div class="upload-placement"><label for="imageRole">Where should this picture appear?</label>
+     <select id="imageRole" name="imageRole"><option value="header">Main event picture</option><option value="gallery">Photo gallery</option></select>
     </div>
     <details class="upload-options">
-     <summary>Image upload options</summary>
-     <label class="check" for="optimiseUpload"><input id="optimiseUpload" type="checkbox" checked> Optimise large pictures for faster uploading</label>
-     <p class="help">Large images can be reduced to WebP before upload. HEIC, HEIF and BMP are converted for website compatibility; PDFs, documents and animated GIFs are unchanged. This never alters your original image.</p>
+     <summary>Picture size and format</summary>
+     <label class="check" for="optimiseUpload"><input id="optimiseUpload" type="checkbox" checked> Make large pictures smaller before uploading</label>
+     <p class="help">Large pictures may be reduced to WebP. HEIC, HEIF and BMP are converted for the website. GIFs and documents are unchanged. The original file on your device is unchanged.</p>
     </details>
     <div class="upload-actions">
-     <p class="help" id="futureImageHint">Use <strong>Save event</strong> below to save changes and upload your selected file together.</p>
+     <p class="help" id="futureImageHint">Select <strong>Save and upload</strong> to add this file.</p>
      <button type="submit" id="uploadButton" class="btn" hidden disabled>Upload file only</button>
     </div>
     <p id="uploadStatus" class="status" role="status" aria-live="polite"></p>
@@ -683,7 +683,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
   </div>
  </section>
  <aside class="panel preview" aria-label="Live website preview">
-  <div class="panel-heading"><h2>Live website preview</h2><p>Updates immediately as you edit. No changes published until Save.</p></div>
+  <div class="panel-heading"><h2>Event preview</h2><p>See how the event may look on the website.</p></div>
   <div class="panel-body">
    <div class="preview-card">
     <div id="art" class="preview-art" data-type="general">
@@ -694,7 +694,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
     <div class="preview-info"><h3 id="pvTitle">Your event title</h3><p id="pvDate">Select an event date</p><p id="pvLocation" hidden></p></div>
    </div>
    <div id="previewDescription">Your event description will appear here.</div>
-   <p class="help">Illustrative event-card preview. The published website updates after the next successful content synchronisation.</p>
+   <p class="help">The website shows saved changes at its next update.</p>
   </div>
  </aside>
 </div>
@@ -704,42 +704,42 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
 <dialog id="monthlyDialog" class="monthly-dialog" aria-labelledby="monthlyDialogTitle">
   <div class="monthly-head">
     <div><span class="dialog-kicker">WEBSITE CONTENT</span>
-      <h2 id="monthlyDialogTitle">Monthly What's On</h2>
-      <p>Choose a month and upload its notice. No event details are needed.</p></div>
+      <h2 id="monthlyDialogTitle">Monthly What's On poster</h2>
+      <p>Choose a month and a poster.</p></div>
     <button id="monthlyClose" type="button" class="dialog-close" aria-label="Close monthly poster manager">✕ Close</button>
   </div>
   <div class="monthly-layout">
     <section class="monthly-settings" aria-label="Poster settings">
       <form id="monthlyForm">
         <div class="monthly-field">
-          <label for="monthlyMonth">Month to display</label>
+          <label for="monthlyMonth">Which month is this for?</label>
           <input id="monthlyMonth" name="month" type="month" required>
           <div class="monthly-quick-months" role="group" aria-label="Choose poster month">
             <button id="monthlyThisMonth" type="button" class="btn">This month</button>
             <button id="monthlyNextMonth" type="button" class="btn">Next month</button>
           </div>
-          <p class="help">Both posters can appear in the banner. Each is shown before the featured events for its month.</p>
+          <p class="help">This month's and next month's posters can appear before featured events.</p>
         </div>
         <div class="monthly-field">
-          <label for="monthlyFile">Monthly notice</label>
+          <label for="monthlyFile">Poster file</label>
           <div class="monthly-drop">
             <icon name="file-image" hidden></icon>
-            <strong>Choose an image or PDF</strong>
-            <span>Upload the finished monthly notice · Maximum 8 MB</span>
+            <strong>Choose a picture or PDF</strong>
+            <span>Maximum file size: 8 MB</span>
             <input id="monthlyFile" name="attachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/bmp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.avif,.tif,.tiff,.bmp,.heic,.heif,application/pdf,.pdf">
           </div>
-          <p class="monthly-file-name" id="monthlyFileName" aria-live="polite">No new file selected.</p>
-          <p class="help">Selecting a file replaces the poster for this month. Previous months are kept automatically.</p>
+          <p class="monthly-file-name" id="monthlyFileName" aria-live="polite">No file chosen.</p>
+          <p class="help">The new poster replaces this month's. Older months stay unchanged.</p>
         </div>
         <input id="monthlyRevision" name="revision" type="hidden">
       </form>
-      <p id="monthlyStatus" class="monthly-status" role="status" aria-live="polite">Choose a month to view its notice.</p>
-      <p class="help">After saving, the website displays the new poster following its next successful update.</p>
+      <p id="monthlyStatus" class="monthly-status" role="status" aria-live="polite">Choose a month to see its poster.</p>
+      <p class="help">The website shows saved changes at its next update.</p>
     </section>
     <section class="monthly-preview-panel" aria-label="Website card preview">
       <div class="monthly-preview-top">
-        <strong>Website banner preview</strong>
-        <span>Monthly card</span>
+        <strong>Poster preview</strong>
+        <span>Website banner</span>
       </div>
       <div class="monthly-preview-card" aria-label="Preview of the fixed banner card">
         <div class="monthly-preview-media">
@@ -756,7 +756,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
           <span id="monthlyPreviewAction">View monthly poster →</span>
         </div>
       </div>
-      <p class="help" id="monthlyPreviewHint">Images are previewed when your browser supports the format. PDFs are previewed from their first page after publishing.</p>
+      <p class="help" id="monthlyPreviewHint">For a PDF, the website shows the first page.</p>
     </section>
   </div>
   <footer class="monthly-footer">
@@ -907,7 +907,7 @@ function call(fn){var args=Array.prototype.slice.call(arguments,1);return new Pr
  var delay=/^(editorSaveEvent|editorUploadFile|editorUploadFutureHeader|editorDeleteEvent|editorSaveMonthlyPoster|editorDeleteMonthlyPoster)$/.test(fn)?120000:45000;
  var timer=setTimeout(function(){
   if(settled)return;settled=true;
-  reject(new Error(fn+' did not respond in time. The operation may still have completed; inspect Google Calendar/Drive and reload before retrying.'));
+  reject(new Error('Google has not responded. Your change may still have saved. Check the event in Google Calendar and any new file in Drive before trying again.'));
  },delay);
  function finish(callback,value){if(settled)return;settled=true;clearTimeout(timer);callback(value)}
  try{
@@ -1014,7 +1014,7 @@ async function prepareImageUpload(input,optimise){
   const name=source.name.replace(/\.[^.]+$/,'')+'.webp';
   replaceUploadFile(input,new File([output],name,{type:'image/webp',lastModified:Date.now()}));
   const kb=n=>Math.max(1,Math.round(n/1024))+' KB';
-  $('uploadStatus').textContent='Prepared '+kb(source.size)+' → '+kb(output.size)+' as WebP.';
+  $('uploadStatus').textContent='Picture prepared for upload: '+kb(source.size)+' reduced to '+kb(output.size)+' (WebP).';
  }catch(error){
   if(mustConvert)throw new Error('This browser cannot convert '+source.name+'. Please export it as JPEG, PNG or WebP and try again.');
   if(source.type!==mime)replaceUploadFile(input,new File([source],source.name,{type:mime,lastModified:source.lastModified}));
@@ -1034,12 +1034,15 @@ function updateUploadUI(){
   $('uploadSelectedName').textContent=file.name;
   $('uploadSelectedMeta').textContent=(file.size<1024*1024?Math.max(1,Math.round(file.size/1024))+' KB':(file.size/1024/1024).toFixed(1)+' MB')+' · '+(file.type.split('/').pop()||'File').toUpperCase();
  }
+ $('save').textContent=file?'Save and upload':'Save event';
  $('uploadButton').hidden=!file||!state.id;
  $('uploadButton').disabled=state.busy||!linked||!state.uploadConfigured||!state.id||!file||state.dirty;
  const future=state.active?.isRecurring&&state.scope==='following';
+ const chosenDate=future&&state.active?.startDate
+  ?pretty(state.active.startDate,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'the selected date';
  $('futureImageHint').textContent=future
-  ? 'For a future-only picture, choose Use as event header, then Save and Upload. The artwork will change from the selected occurrence date; existing dates, cancellations and the repeating schedule stay untouched. Changes to event details must be saved separately.'
-  : 'Use Save event below to save changes and upload your selected file together.';
+  ? 'To use a new picture from '+chosenDate+', choose Main event picture and Save and upload. Leave the other details unchanged.'
+  : 'Use Save and upload to add the file.';
 }
 function resetDraftImage(){
  if(state.draftImageUrl)URL.revokeObjectURL(state.draftImageUrl);
@@ -1050,7 +1053,7 @@ function resetDraftImage(){
  $('uploadEditScope').value=state.scope||'occurrence';
  $('imageRole').value='header';
  $('uploadStatus').textContent=linked&&!state.uploadConfigured
-  ? 'Image uploads are unavailable until EDITOR_UPLOAD_FOLDER_ID is configured and deployed.' : '';
+  ? 'Picture uploads have not been set up. Ask the parish website administrator.' : '';
  updateUploadUI();
 }
 // Reduce bytes sent through Apps Script while preserving the original local file.
@@ -1185,36 +1188,36 @@ function attachmentList(items){
    if(!radio.checked)return;
    state.headerImageId='none';state.dirty=true;attachmentList(state.attachments);preview();
   });
-  label.append(radio,create('span','','No header image (use category placeholder)'));
+  label.append(radio,create('span','','Use a category label instead of a main picture'));
   box.append(label);
  }
  $('headerImageHint').textContent=selected
-  ? 'Header chosen for event cards. Use Position header image below to adjust the crop.'
-  : (images.length?'A category placeholder will appear on cards. Attached pictures stay in the gallery.':'Add an image to show a picture on event cards.');
+  ? 'This picture will appear on event cards. You can adjust it below.'
+  : (images.length?'Event cards will show the category. Your photos will stay in the gallery.':'Add a picture for event cards.');
  refreshImagePreview();
 }
 async function removeAttachment(item,displayName){
  if(!linked||!state.id||state.busy)return;
  if(state.dirty||$('uploadAttachment').files.length){
-  status('Save or reset other event changes and clear the selected upload before removing an attachment.',true);return;
+  status('Save or discard other changes before removing a file.',true);return;
  }
  if(state.scope==='following'){
-  status('To remove from this and future occurrences only, first save the separate future series, then remove the file from that series.',true);return;
+  status('This editor cannot remove files from future dates only. Make that change in Google Calendar.',true);return;
  }
  const label=displayName||item.title||'attachment';
  const scope=state.active?.isRecurring
-  ? state.scope==='series'?'the entire repeating series':'this occurrence only'
+  ? state.scope==='series'?'the entire repeating series':'only this date'
   : 'this event';
  const ok=await askAction({title:'Remove '+label+'?',
-  message:'Detach this file from '+scope+'. It will disappear from the public event after the next sync. The original stays in Google Drive.',
+  message:'Remove this file from '+scope+'? The website will stop showing it after its next update. The file will stay in Google Drive.',
   confirmText:'Remove attachment',danger:true});
  if(!ok)return;
- pending(true);status('Removing attachment from Google Calendar…');
+ pending(true);status('Removing the file from this event…');
  try{
   await call('editorRemoveAttachment',state.id,state.scope,state.revision,item.fileId||item.fileUrl);
   const refreshed=await call('editorGetEvent',state.active?.selectedId||state.id,state.scope);
   put(refreshed);
-  status('Attachment removed from the event. Original file retained in Google Drive.');
+  status('File removed from the event. It is still in Google Drive.');
   notify('Attachment removed; original file retained in Google Drive.','success');
  }catch(err){status(err.message||String(err),true)}
  finally{pending(false)}
@@ -1301,11 +1304,11 @@ function newEntry(date){
  $('startDate').value=$('endDate').value=date||today();$('startTime').value='10:00';$('endTime').value='11:00';
  $('scopeBox').hidden=true;$('repeat').disabled=false;$('visibility').disabled=false;
  $('startDate').disabled=false;$('endDate').disabled=false;$('seriesDateHint').hidden=true;
- $('visibilityHint').textContent='Private events are excluded from the public site after the next sync.';
+ $('visibilityHint').textContent='Private events stay in Google Calendar but will be hidden from the website after its next update.';
  $('repeat').querySelector('[value=keep]').hidden=true;
- $('categoryHint').textContent='Choose an event type; no special calendar tags required.';
+ $('categoryHint').textContent='Choose the category visitors should see.';
  customDefaults();repeatPanel();adjustAllDay();preview();pending(false);
- status(linked?'New event — not saved.':'Demonstration only — Save and Delete are disabled.');
+ status(linked?'New event. Nothing has been saved yet.':'Preview mode. Saving and deleting are disabled.');
  showEditor('New event');
 }
 function adjustAllDay(){var off=$('allDay').checked;$('timeFields').hidden=off;$('startTime').disabled=off;$('endTime').disabled=off}
@@ -1410,18 +1413,18 @@ function put(e){
  // Disabled inputs still expose their values to values() for safe validation.
  $('seriesDateHint').hidden=!editingWholeSeries;
  $('seriesDateHint').textContent=editingWholeSeries
-  ? 'Selected occurrence: '+e.selectedOccurrenceDate+'. Series originally began: '+e.seriesStartDate+'. The dates shown are reference only and cannot move the beginning of the recurring series; the times and other series details remain editable.'
+  ? 'Selected date: '+e.selectedOccurrenceDate+'. Series started: '+e.seriesStartDate+'. You can change the time and details, but not these dates.'
   : '';
  $('repeat').disabled=!!e.isRecurring && state.scope==='occurrence';
  $('visibility').disabled=!!e.isRecurring && state.scope==='occurrence';
  $('visibilityHint').textContent=$('visibility').disabled
-  ? 'Current privacy: '+($('visibility').value==='private'?'Private':$('visibility').value==='public'?'Public':'Calendar default')+'. To change it, select This event and future events or All events in the series above. You can still edit this occurrence without changing its privacy.'
-  : 'Privacy applies to '+(e.isRecurring && state.scope==='following'?'this date and future occurrences':e.isRecurring?'every event in the series':'this event')+'. Private events remain accessible to authorised editors but are excluded from all public What’s On displays after the next sync.';
+  ? 'Visibility: '+($('visibility').value==='private'?'Private':$('visibility').value==='public'?'Public':'Calendar default')+'. To change it, choose From this date onwards or All dates, including past ones.'
+  : 'Applies to '+(e.isRecurring && state.scope==='following'?'this date onwards':e.isRecurring?'all dates':'this event')+'. Private events remain in Google Calendar but are hidden from the website.';
  customPopulate(e.customRepeat);repeatPanel();
- $('repeatHint').textContent=e.repeat==='keep'?'Complex recurrence preserved unless deliberately changed.':'Weekly and monthly patterns supported.';
- $('categoryHint').textContent=e.categorySource==='suggested'?'Suggested from title; choose a category to save it.':'Category stored on event.';
+ $('repeatHint').textContent=e.repeat==='keep'?'This event has a custom repeat pattern. Keep it to preserve the dates.':'Choose weekly, monthly or a custom schedule.';
+ $('categoryHint').textContent=e.categorySource==='suggested'?'Suggested category. Check before saving.':'Saved with this event.';
  
- adjustAllDay();preview();pending(false);state.dirty=false;state.baselineValues=futureEventValues();state.baselineHeader=state.headerImageId;showEditor('Edit event');status(linked?'Loaded from calendar — not yet changed.':'Read-only demo — no changes will be saved.');
+ adjustAllDay();preview();pending(false);state.dirty=false;state.baselineValues=futureEventValues();state.baselineHeader=state.headerImageId;showEditor('Edit event');status(linked?'Loaded from calendar. No changes saved yet.':'Preview mode. Changes cannot be saved.');
 }
 async function openEvent(id,scope){
  if(state.busy)return;pending(true);status('Opening event…');
@@ -1468,7 +1471,7 @@ async function save(ev){
  if(!validateEditor())return;
  var v=values(),file=$('uploadAttachment').files[0];
  if(file&&!state.uploadConfigured){
-  var problem='Cannot save the selected file: the parish Drive upload folder is not configured. Set EDITOR_UPLOAD_FOLDER_ID in Code.gs, then deploy a new version.';
+  var problem='The image upload folder has not been set up. Ask the website administrator before trying again.';
   status(problem,true);$('uploadStatus').textContent=problem;return;
  }
  // One confirmation for the entire transaction. Showing two dialogs back-to-
@@ -1480,29 +1483,29 @@ async function save(ev){
  const futureArtwork=!!(futureSeries&&file);
  if(futureArtwork){
   if(!imageSupported(file)||$('imageRole').value!=='header'){
-   status('For a future-only upload, choose an image and Use as event header.',true);return;
+   status('Choose a picture and select Main event picture.',true);return;
   }
   if(state.baselineValues!==futureEventValues()||state.headerImageId!==state.baselineHeader){
-   status('Future-only artwork cannot be combined with changes to the event details. Reload the occurrence, choose the new header picture and Save and Upload. The existing recurrence will be preserved.',true);return;
+   status('Change the picture only. Reload the event, choose a new main picture, then save. To change other details from this date, use Google Calendar.',true);return;
   }
  }
- const scopeText=futureArtwork?'the event header from the selected occurrence date, without changing the repeating schedule'
-  :wholeSeries?'all occurrences in the series, including past events'
-  :futureSeries?'this occurrence and future events (the series will be split)'
+ const scopeText=futureArtwork?'the main picture from this date'
+  :wholeSeries?'all dates, including past ones'
+  :futureSeries?'this date onwards (the repeating series will be split)'
   :recurring?'this occurrence only':'this event';
  if(file||wholeSeries||futureSeries){
-  const title=futureArtwork?'Upload image for this and future dates?':file?'Save event and upload file?'
-   :wholeSeries?'Change all recurring events?':'Change this and future events?';
+  const title=futureArtwork?'Use this picture from this date?':file?'Save event and upload picture?'
+   :wholeSeries?'Change all dates?':'Change dates from here onwards?';
   const message=futureArtwork
-   ? 'Upload "'+file.name+'" as the event header from the selected date onward. The recurring schedule, past pictures and event details will not be changed.'
+   ? 'Show "'+file.name+'" from '+(state.active?.startDate?pretty(state.active.startDate,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'the selected date')+'. Earlier dates keep their picture. Event dates will not change.'
    : 'Save changes to '+scopeText+'.'
-     +(file?' Upload "'+file.name+'" to the parish Drive folder and attach it to '+scopeText+'.':'')
-     +(futureSeries?' Earlier occurrences will remain unchanged.':'');
+     +(file?' Upload "'+file.name+'" as well.':'')
+     +(futureSeries?' Earlier dates stay unchanged.':'');
   const approved=await askAction({title,message,confirmText:file?'Save and upload':'Save changes'});
   if(!approved)return;
  }
  if(futureArtwork){
-  pending(true);status('Preparing future event header…');
+  pending(true);status('Preparing picture…');
   try{
    await optimiseUpload();
    if($('uploadAttachment').files[0]?.size>8*1024*1024)
@@ -1511,14 +1514,14 @@ async function save(ev){
    $('uploadEditScope').value='following';
    $('uploadEventRevision').value=state.revision;
    $('uploadImageFocus').value=state.imageFocus;
-   status('Uploading the new image without changing the recurrence…');
+   status('Uploading picture. Event dates will not change…');
    const result=await call('editorUploadFutureHeader',$('uploadForm'));
-   if(!result?.uploaded||!result.effectiveFrom)throw new Error('The future image was not confirmed as saved. Check Drive before retrying.');
+   if(!result?.uploaded||!result.effectiveFrom)throw new Error('Save not confirmed. Check Google Calendar and Drive before trying again.');
    var warning='';
    try{await range()}catch(error){warning=' The calendar list could not refresh.'}
    resetDraftImage();$('editorDialog').close();
-   status('New event header saved from '+result.effectiveFrom+'.'+warning+' Website artwork updates after the next sync.',!!warning);
-   if(!warning)notify('New event header saved from '+result.effectiveFrom+'.','success');
+   status('Picture saved from '+pretty(result.effectiveFrom,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})+'.'+warning+' The website will show it after the next update.',!!warning);
+   if(!warning)notify('Picture saved from '+pretty(result.effectiveFrom,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})+'.','success');
   }catch(error){
    const message=error.message||String(error);
    $('uploadStatus').textContent=message;status(message,true);
@@ -1526,33 +1529,33 @@ async function save(ev){
   return;
  }
  var saved=null,uploaded=false;
- pending(true);status('Saving event to Google Calendar…');
+ pending(true);status('Saving the event…');
  try{
   if(file){
-   status('Preparing image for upload…');
+   status('Preparing the picture…');
    await optimiseUpload();
    if($('uploadAttachment').files[0]?.size>8*1024*1024)
     throw new Error('Selected file exceeds 8 MB, even after optimisation.');
   }
   saved=await call('editorSaveEvent',v);
-  if(!saved||!saved.id)throw new Error('Calendar did not return a saved event ID. Check Calendar before retrying.');
+  if(!saved||!saved.id)throw new Error('Google Calendar did not confirm the save. Check the event before trying again.');
   state.id=saved.id;state.scope=saved.scope||state.scope;state.revision=saved.revision||state.revision;
   state.dirty=false;state.changed=false;
   if(file){
    $('uploadEventId').value=state.id;$('uploadEditScope').value=state.scope;
-   $('uploadStatus').textContent='Calendar saved; uploading file to Google Drive…';
-   status('Event saved. Uploading file…');
+   $('uploadStatus').textContent='Event saved. Uploading the file…';
+   status('Event saved. Uploading the file…');
    await call('editorUploadFile',$('uploadForm'));
    uploaded=true;
-   status('File uploaded. Refreshing calendar…');
+   status('File uploaded. Updating the calendar view…');
   }
   var refreshWarning='';
-  try{await range()}catch(err){refreshWarning=' Calendar refresh failed; use Refresh to reload.'}
+  try{await range()}catch(err){refreshWarning=' The calendar list could not refresh. Use Reload events to try again.'}
   resetDraftImage();$('editorDialog').close();
-  status('Event '+(uploaded?'and file ':'')+'saved.'+refreshWarning+' Public embeds update on their next sync.',!!refreshWarning);
+  status('Event '+(uploaded?'and file ':'')+'saved.'+refreshWarning+' The website will show the change after its next update.',!!refreshWarning);
  }catch(err){
   var msg=err&&err.message||String(err);
-  if(saved&&file&&!uploaded)msg='Event details saved but file upload failed: '+msg+' The file is still selected. Check Drive before retrying Upload attachment.';
+  if(saved&&file&&!uploaded)msg='Event saved, but the file upload failed: '+msg+' Check Google Drive before trying again. Your file is still selected.';
   $('uploadStatus').textContent=msg;
   status(msg,true);
  }finally{pending(false)}
@@ -1560,7 +1563,7 @@ async function save(ev){
 async function remove(){
  if(!linked||!state.id)return;
  var target=state.active&&state.active.isRecurring?(state.scope==='series'?'entire series':state.scope==='following'?'this event and every future occurrence':'one occurrence'):'event';
- if(!await askAction({title:'Delete '+target+'?',message:'Permanently delete '+target+' from Google Calendar? This cannot be undone.',confirmText:'Delete',danger:true}))return;
+ if(!await askAction({title:'Delete '+target+'?',message:'Delete '+target+' from Google Calendar? This cannot be undone.',confirmText:'Delete',danger:true}))return;
  pending(true);status('Deleting…');
  try{await call('editorDeleteEvent',state.id,state.scope,state.revision);await range();state.dirty=false;resetDraftImage();$('editorDialog').close();status('Deleted from calendar.')}
  catch(e){status(e.message||String(e),true);pending(false)}
@@ -1632,14 +1635,14 @@ function monthlyRender(){
    ?'PDF selected: '+file.name:old?.name||'Your monthly poster';
  }
  $('monthlyPreviewHint').textContent=file?.type==='application/pdf'
-  ?'The first page of this PDF will become the card image after the next website update.'
-  :'The preview uses the same poster proportions and information band as the live banner.';
+  ?'The website will show the first page of the PDF.'
+  :'This is how the poster will look on the website.';
 }
 async function monthlyLoad(){
  const month=$('monthlyMonth').value,request=++monthlyState.request;
  monthlyRelease();$('monthlyFile').value='';$('monthlyRevision').value='';
  monthlyState.record=null;monthlyState.busy=!!linked;
- monthlyStatus(linked?'Looking for a saved poster…':'Read-only demonstration. Select an image to preview it.');
+ monthlyStatus(linked?'Checking for an existing poster…':'Preview mode. Choose a picture to see how it will look.');
  monthlyRender();
  if(!linked)return;
  try{
@@ -1647,8 +1650,8 @@ async function monthlyLoad(){
   if(request!==monthlyState.request)return;
   monthlyState.record=record;$('monthlyRevision').value=record.revision||'';
   monthlyStatus(record.file
-   ?'Poster saved for '+monthlyLabel(month)+'. Choose a file to replace it.'
-   :'No poster saved for '+monthlyLabel(month)+'. Choose an image or PDF.');
+   ?'Poster saved for '+monthlyLabel(month)+'. Choose a new file to replace it.'
+   :'No poster yet for '+monthlyLabel(month)+'. Choose a picture or PDF.');
  }catch(error){
   if(request!==monthlyState.request)return;
   monthlyStatus(error.message||String(error),true);
@@ -1688,16 +1691,16 @@ $('monthlyFile').addEventListener('change',function(){
  monthlyRelease();
  const file=this.files[0];
  if(file&&!(imageSupported(file)||file.type==='application/pdf')){
-  this.value='';monthlyStatus('Choose a supported image or PDF file. SVG is not supported.',true);monthlyRender();return;
+  this.value='';monthlyStatus('Choose a JPG, PNG, WebP or another supported picture, or a PDF. SVG files cannot be uploaded.',true);monthlyRender();return;
  }
  // Allow oversized images to be reduced before upload. Final size is checked
  // after conversion; PDFs must already fit the 8 MB limit.
  if(file?.type==='application/pdf'&&file.size>8*1024*1024){
-  this.value='';monthlyStatus('Choose a PDF smaller than 8 MB.',true);monthlyRender();return;
+  this.value='';monthlyStatus('This PDF is too large. Choose one under 8 MB.',true);monthlyRender();return;
  }
  if(file&&imageSupported(file))monthlyState.previewUrl=URL.createObjectURL(file);
- monthlyStatus(file?'Ready to save '+monthlyLabel($('monthlyMonth').value)+'.':
-  monthlyState.record?.exists?'The saved poster is unchanged.':'Choose a file to publish.');
+ monthlyStatus(file?'Ready to save the poster for '+monthlyLabel($('monthlyMonth').value)+'.':
+  monthlyState.record?.exists?'The saved poster is unchanged.':'Choose a picture or PDF to publish.');
  monthlyRender();
 });
 $('monthlyPreviewImage').addEventListener('error',function(){
@@ -1708,8 +1711,8 @@ $('monthlyForm').addEventListener('submit',async function(event){
  event.preventDefault();
  if(!linked||monthlyState.busy||!state.uploadConfigured)return;
  const file=$('monthlyFile').files[0];
- if(!file){monthlyStatus('Choose an image or PDF before saving.',true);return;}
- monthlyState.busy=true;monthlyStatus('Saving the monthly poster…');monthlyRender();
+ if(!file){monthlyStatus('Choose a picture or PDF before saving.',true);return;}
+ monthlyState.busy=true;monthlyStatus('Uploading the poster…');monthlyRender();
  try{
   const form=$('monthlyForm');
   await prepareImageUpload($('monthlyFile'),true);
@@ -1721,12 +1724,12 @@ $('monthlyForm').addEventListener('submit',async function(event){
   const outgoing=new FormData(form);
   const chosen=outgoing.get('attachment');
   if(!outgoing.get('month')||!chosen||!chosen.size){
-   throw new Error('The selected poster could not be included in the upload. Please choose the file again.');
+   throw new Error('Could not read this poster. Choose the file again.');
   }
   // A native form element must be passed as the ONLY RPC argument so Apps
   // Script can convert <input type="file"> into a server-side Blob.
   const saved=await call('editorSaveMonthlyPoster',form);
-  if(!saved?.saved)throw new Error('The poster was not confirmed as saved.');
+  if(!saved?.saved)throw new Error('Save not confirmed. Check the monthly poster before trying again.');
   monthlyRelease();$('monthlyFile').value='';
   monthlyState.record=saved;$('monthlyRevision').value=saved.revision||'';
   monthlyStatus('Poster saved for '+monthlyLabel(saved.month)+
@@ -1761,7 +1764,7 @@ $('resetChanges').addEventListener('click',function(){if(state.id){state.dirty=f
 document.querySelectorAll('input[name=scope]').forEach(function(el){el.addEventListener('change',async function(){
  if(!el.checked||!state.id)return;
  if(state.dirty){
-  const ok=await askAction({title:'Change editing scope?',message:'Switching the recurrence scope discards unsaved editor changes.',confirmText:'Discard and switch',danger:true});
+  const ok=await askAction({title:'Change editing scope?',message:'Unsaved changes will be lost if you switch dates.',confirmText:'Discard changes and switch',danger:true});
   if(!ok){
    const original=document.querySelector('input[name=scope][value='+state.scope+']');if(original)original.checked=true;
    return;
@@ -1855,20 +1858,20 @@ document.querySelectorAll('[data-format]').forEach(function(button){
 $('uploadForm').addEventListener('submit',async function(ev){
  ev.preventDefault();
  if(!linked||!state.id||state.busy)return;
- if(!state.uploadConfigured){const message='Upload unavailable: configure EDITOR_UPLOAD_FOLDER_ID then deploy.';$('uploadStatus').textContent=message;status(message,true);return}
+ if(!state.uploadConfigured){const message='Picture uploads are not set up. Ask the website administrator.';$('uploadStatus').textContent=message;status(message,true);return}
  if(state.dirty){const message='Save event changes first, or save and upload the file together.';$('uploadStatus').textContent=message;status(message,true);return}
  var file=$('uploadAttachment').files[0];
  if(!file)return;
- if(!await askAction({title:'Upload attachment?',message:'Upload this file to the parish Drive folder and link it to the event?',confirmText:'Upload file'}))return;
+ if(!await askAction({title:'Upload attachment?',message:'Upload the selected file and attach it to this event?',confirmText:'Upload file'}))return;
  $('uploadEventId').value=state.id;$('uploadEditScope').value=state.scope;
- pending(true);$('uploadStatus').textContent='Uploading to Google Drive and attaching to the event…';
+ pending(true);$('uploadStatus').textContent='Uploading the file and adding it to the event…';
  try{
   await optimiseUpload();
   if($('uploadAttachment').files[0]?.size>8*1024*1024)throw new Error('Selected file exceeds 8 MB, even after optimisation.');
   await call('editorUploadFile',$('uploadForm'));
   $('uploadAttachment').value='';
   var loaded=await call('editorGetEvent',state.id,state.scope);
-  put(loaded);$('uploadStatus').textContent='File uploaded and attached to this event.';notify('File uploaded and attached to this event.','success');
+  put(loaded);$('uploadStatus').textContent='File uploaded and added to the event.';notify('File uploaded and attached to this event.','success');
  }catch(err){$('uploadStatus').textContent=err.message||String(err);status('Attachment upload error: '+(err.message||String(err)),true)}
  finally{pending(false)}
 });
@@ -1883,7 +1886,7 @@ $('uploadAttachment').addEventListener('change',function(){
   state.imageFocus='50,50';state.dirty=true;
  }
  refreshImagePreview();updateUploadUI();
- $('uploadStatus').textContent=file&&!state.uploadConfigured?'Upload unavailable until the parish Drive folder is configured.':'';
+ $('uploadStatus').textContent=file&&!state.uploadConfigured?'Uploads are not yet available. Ask the website administrator.':'';
 });
 $('imageRole').addEventListener('change',function(){
  const file=$('uploadAttachment').files[0];
