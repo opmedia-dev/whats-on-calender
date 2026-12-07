@@ -293,12 +293,17 @@ function editorGetEvent(id, scope) {
       ...attachmentsFor_(data.master),
       ...attachmentsFor_(data.target),
     ];
-    event.attachments = [...new Map(sources.map(a =>
-      [a.fileId || a.fileUrl,a])).values()];
+    // Early releases attached future-only images to the recurrence master.
+    // Filter those out on dates when they are not the effective image: they
+    // would otherwise appear as misleading "gallery" photos on past dates.
+    const activeId = event.effectiveHeaderImageId;
+    const futureOnlyIds = new Set(history.filter(e=>e.reuse !== true).map(e=>e.id));
+    event.attachments = [...new Map(sources
+      .filter(a=>!futureOnlyIds.has(a.fileId) || a.fileId===activeId)
+      .map(a=>[a.fileId || a.fileUrl,a])).values()];
     // Only include the image active on this date, not scheduled pictures
     // from later dates. Future media is stored in Drive outside the Calendar
     // attachments and must still be available for preview.
-    const activeId = event.effectiveHeaderImageId;
     if (activeId && activeId !== 'none' &&
         !event.attachments.some(a=>a.fileId===activeId)) {
       try {
