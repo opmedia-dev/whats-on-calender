@@ -281,3 +281,88 @@ test('cleanup removes old future-only master attachment references without delet
  assert.equal(futureHeaderForDate(history,'2026-11-16').id,'previous-future-0001');
  assert.equal(futureHeaderForDate(history,'2026-12-14').id,result.fileId);
 });
+
+
+test('all editor scopes display the picture for the selected date, not just following',()=>{
+ const f=fixture();
+ const uploaded=f.context.editorUploadFutureHeader(f.payload);
+ for(const scope of ['occurrence','series','following']){
+  const viewed=f.context.editorGetEvent(f.selected.id,scope);
+  assert.equal(viewed.effectiveHeaderImageId,uploaded.fileId,scope);
+  assert.equal(viewed.effectiveImageFocus,'70,30',scope);
+  assert.equal(viewed.futureImageFrom,'2026-12-14',scope);
+  assert.equal(viewed.hasPictureTimeline,true,scope);
+  assert.equal(viewed.scheduledPictureBoundary,true,scope);
+  assert.ok(viewed.scheduledImageIds.includes(uploaded.fileId),scope);
+  assert.ok(viewed.attachments.some(a=>a.fileId===uploaded.fileId),scope);
+  if(scope==='following'){
+   assert.equal(viewed.headerImageId,uploaded.fileId);
+   assert.equal(viewed.imageFocus,'70,30');
+  }else{
+   assert.equal(viewed.headerImageId,'original-poster-id',
+     'other editing scopes must not accidentally save future image as global image');
+  }
+ }
+ assert.equal(f.master.attachments.length,1);
+});
+
+test('earlier dates do not preview scheduled future pictures or legacy inherited future attachments',()=>{
+ const f=fixture();
+ const uploaded=f.context.editorUploadFutureHeader(f.payload);
+ const future={fileId:uploaded.fileId,
+  fileUrl:'https://drive.google.com/file/d/'+uploaded.fileId+'/view',
+  title:'Future-only photo',mimeType:'image/jpeg'};
+ // Simulate old releases which attached a future picture to the whole series.
+ f.master.attachments.push(future);
+ f.selected.attachments=[future];
+ f.selected.start.dateTime='2026-12-07T10:00:00+00:00';
+ for(const scope of ['occurrence','series','following']){
+  const viewed=f.context.editorGetEvent(f.selected.id,scope);
+  assert.equal(viewed.effectiveHeaderImageId,'original-poster-id',scope);
+  assert.equal(viewed.scheduledPictureActive,false,scope);
+  assert.equal(viewed.futureImageFrom,'',scope);
+  assert.ok(!viewed.attachments.some(a=>a.fileId===uploaded.fileId),
+    'future image must not appear as header or gallery on an earlier date');
+  assert.equal(viewed.effectiveImageFocus,'50,50');
+ }
+ assert.equal(f.master.recurrence.length,2);
+});
+
+test('undo a boundary picture change reveals the previous picture without touching Google Drive',()=>{
+ const f=fixture();
+ const uploaded=f.context.editorUploadFutureHeader(f.payload);
+ const priorRules=JSON.stringify(f.master.recurrence);
+ const result=f.context.editorUndoFutureHeaderChange({
+  eventId:f.selected.id,editScope:'following',eventRevision:f.selected.etag,
+ });
+ assert.equal(result.saved,true);
+ assert.equal(result.undone,true);
+ assert.equal(JSON.stringify(f.master.recurrence),priorRules);
+ const history=headerImageTimeline(f.master.extendedProperties.shared.woHeaderTimeline);
+ assert.equal(history.length,0);
+ assert.equal(f.master.extendedProperties.shared.woHeaderBeforeTimeline,'original-poster-id');
+ assert.equal(f.master.extendedProperties.shared.woHeaderImageId,'original-poster-id');
+ assert.equal(f.master.attachments.length,1);
+ const view=f.context.editorGetEvent(f.selected.id,'following');
+ assert.equal(view.effectiveHeaderImageId,'original-poster-id');
+ assert.equal(view.scheduledPictureBoundary,false);
+ assert.throws(()=>f.context.editorUndoFutureHeaderChange({
+  eventId:f.selected.id,editScope:'following',eventRevision:f.selected.etag,
+ }),/no picture change to undo/);
+});
+
+test('stopping a scheduled picture from a selected date saves a no-picture boundary, not a deletion',()=>{
+ const f=fixture();
+ const uploaded=f.context.editorUploadFutureHeader(f.payload);
+ f.selected.start.dateTime='2027-01-04T10:00:00+00:00';
+ const change=f.context.editorSetFutureHeader({
+  eventId:f.selected.id,editScope:'following',eventRevision:f.selected.etag,
+  headerImageId:'none',imageFocus:'50,50',
+ });
+ assert.equal(change.saved,true);
+ const history=headerImageTimeline(f.master.extendedProperties.shared.woHeaderTimeline);
+ assert.equal(futureHeaderForDate(history,'2026-12-14').id,uploaded.fileId);
+ assert.equal(futureHeaderForDate(history,'2027-01-04').id,'none');
+ assert.equal(f.context.editorGetEvent(f.selected.id,'occurrence').effectiveHeaderImageId,'none');
+ assert.equal(f.master.recurrence.length,2);
+});
