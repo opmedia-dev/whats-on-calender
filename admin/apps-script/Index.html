@@ -1086,8 +1086,17 @@ function setImageFocus(x,y){
  state.dirty=true;
  renderImageFocus();updateUploadUI();
 }
+function datedReadOnly(){
+ return !!(state.active?.hasPictureTimeline && state.scope!=='following');
+}
+function displayedHeaderId(){
+ return datedReadOnly()?state.active.effectiveHeaderImageId:state.headerImageId;
+}
+function displayedFocus(){
+ return datedReadOnly()?state.active.effectiveImageFocus||'50,50':state.imageFocus;
+}
 function renderImageFocus(){
- const xy=focusNumbers();
+ const xy=String(displayedFocus()).split(',').map(Number);
  $('previewHeaderImage').style.objectPosition=xy[0]+'% '+xy[1]+'%';
  document.querySelectorAll('.crop-pad button[data-focus]').forEach(function(button){
   button.setAttribute('aria-pressed',String(button.dataset.focus===state.imageFocus));
@@ -1095,7 +1104,10 @@ function renderImageFocus(){
 }
 function refreshImagePreview(){
  const images=state.attachments.filter(a=>/^image\//i.test(a.mimeType||''));
- const header=state.headerImageId==='none'?null:(images.find(a=>a.fileId&&a.fileId===state.headerImageId)||images[0]||null);
+ const selectedId=displayedHeaderId();
+ const header=selectedId==='none'?null:
+  (images.find(a=>a.fileId&&a.fileId===selectedId)||
+   (state.active?.hasPictureTimeline?null:images[0])||null);
  const file=$('uploadAttachment').files[0];
  const draftImage=Boolean(file&&imageSupported(file));
  const draftHeader=draftImage&&$('imageRole').value==='header';
@@ -1104,7 +1116,7 @@ function refreshImagePreview(){
  const src=draftHeader?state.draftImageUrl:mediaUrl(header);
  if(src){img.src=src;img.hidden=false;$('art').classList.add('has-photo')}
  else{img.removeAttribute('src');img.hidden=true;$('art').classList.remove('has-photo')}
- $('imageFocusControls').hidden=!src;renderImageFocus();
+ $('imageFocusControls').hidden=!src||datedReadOnly();renderImageFocus();
  const gallery=$('previewGallery');gallery.replaceChildren();
  const others=images.filter(a=>a!==header);
  if(others.length||draftGallery){
@@ -1123,8 +1135,10 @@ function attachmentList(items){
  state.attachments=Array.isArray(items)?items.map(a=>({...a})):[];
  const box=$('attachmentList');box.replaceChildren();
  const images=state.attachments.filter(a=>/^image\//i.test(a.mimeType||''));
- const selected=state.headerImageId==='none'?null:
-  (images.find(a=>a.fileId&&a.fileId===state.headerImageId)||images[0]||null);
+ const visibleId=displayedHeaderId();
+ const selected=visibleId==='none'?null:
+  (images.find(a=>a.fileId&&a.fileId===visibleId)||
+   (state.active?.hasPictureTimeline?null:images[0])||null);
  if(!state.attachments.length)box.append(create('p','muted','No attachments yet. Add an image or document below.'));
  let imageNumber=0,documentNumber=0;
  state.attachments.forEach(function(item){
@@ -1162,7 +1176,7 @@ function attachmentList(items){
    const label=create('label','attachment-choice');
    const radio=create('input','');
    radio.type='radio';radio.name='headerMediaSelection';radio.value=item.fileId;
-   radio.checked=item===selected;
+   radio.checked=item===selected;radio.disabled=datedReadOnly();
    radio.setAttribute('aria-label','Use '+displayTitle+' as event header');
    const labelText=create('span','',item===selected?'Header selected':'Use as header');
    label.append(radio,labelText);
@@ -1174,20 +1188,38 @@ function attachmentList(items){
    actions.append(label);
   }
   if(state.id){
-   const removeButton=create('button','attachment-remove','Remove');
-   removeButton.type='button';
-   removeButton.setAttribute('aria-label','Remove '+displayTitle+' from this event');
-   removeButton.title='Detach from event. The original remains in Google Drive.';
-   removeButton.addEventListener('click',function(){removeAttachment(item,displayTitle)});
-   actions.append(removeButton);
+   const scheduled=(state.active?.scheduledImageIds||[]).includes(item.fileId);
+   if(state.scope==='following'){
+    // The Calendar API cannot detach a file from just a future portion of
+    // a repeating series. Hide the effective main picture with a dated
+    // instruction instead; never display a non-working Remove button.
+    if(isImage && item===selected){
+     const stop=create('button','attachment-remove','Stop showing');
+     stop.type='button';stop.title='Hide this picture from the selected date onwards. The Drive file stays saved.';
+     stop.addEventListener('click',function(){
+      state.headerImageId='none';state.imageFocus='50,50';state.dirty=true;
+      attachmentList(state.attachments);preview();updateUploadUI();
+      status('Picture hidden in the preview. Select Save picture change to apply this from the chosen date.');
+     });
+     actions.append(stop);
+    }
+   }else if(!scheduled){
+    const removeButton=create('button','attachment-remove','Remove');
+    removeButton.type='button';
+    removeButton.setAttribute('aria-label','Remove '+displayTitle+' from this event');
+    removeButton.title='Detach from event. The original remains in Google Drive.';
+    removeButton.addEventListener('click',function(){removeAttachment(item,displayTitle)});
+    actions.append(removeButton);
+   }
   }
   if(actions.childElementCount)row.append(actions);
   box.append(row);
  });
- if(images.length){
+ if(images.length || state.active?.hasPictureTimeline){
   const label=create('label','attachment-no-header');
   const radio=create('input','');radio.type='radio';radio.name='headerMediaSelection';
-  radio.value='none';radio.checked=state.headerImageId==='none';
+  radio.value='none';radio.checked=displayedHeaderId()==='none';
+  radio.disabled=datedReadOnly();
   radio.addEventListener('change',function(){
    if(!radio.checked)return;
    state.headerImageId='none';state.dirty=true;attachmentList(state.attachments);preview();updateUploadUI();
@@ -1195,10 +1227,42 @@ function attachmentList(items){
   label.append(radio,create('span','','Use a category label instead of a main picture'));
   box.append(label);
  }
- $('headerImageHint').textContent=selected
-  ? 'This picture will appear on event cards. You can adjust it below.'
-  : (images.length?'Event cards will show the category. Your photos will stay in the gallery.':'Add a picture for event cards.');
+ $('headerImageHint').textContent=datedReadOnly()
+  ? 'This is the picture for the selected date. Choose From this date onwards to change it without changing event dates.'
+  : selected
+    ? 'This picture will appear on event cards. You can adjust it below.'
+    : (images.length?'Event cards will show the category. Your photos will stay in the gallery.':'Add a picture for event cards.');
+ const oldUndo=box.querySelector('.undo-dated-picture');
+ if(oldUndo)oldUndo.remove();
+ if(state.id && state.scope==='following' && state.active?.scheduledPictureBoundary){
+  const undo=create('button','btn undo-dated-picture','Undo picture change on this date');
+  undo.type='button';
+  undo.addEventListener('click',undoPictureChange);
+  box.append(undo);
+ }
  refreshImagePreview();
+}
+async function undoPictureChange(){
+ if(!linked||!state.id||state.busy||state.scope!=='following')return;
+ if(state.dirty||$('uploadAttachment').files.length){
+  status('Save or discard other changes before undoing the picture change.',true);return;
+ }
+ const ok=await askAction({
+  title:'Undo picture change on this date?',
+  message:'The picture will revert to the previous choice from this date. Later scheduled changes remain. The Drive file will not be deleted.',
+  confirmText:'Undo picture change',
+ });
+ if(!ok)return;
+ pending(true);status('Undoing picture change…');
+ try{
+  await call('editorUndoFutureHeaderChange',{
+   eventId:state.id,editScope:'following',eventRevision:state.revision,
+  });
+  put(await call('editorGetEvent',state.active?.selectedId||state.id,'following'));
+  status('Picture change undone for this date. The website will update after its next refresh.');
+  notify('Picture change undone.','success');
+ }catch(e){status(e.message||String(e),true)}
+ finally{pending(false)}
 }
 async function removeAttachment(item,displayName){
  if(!linked||!state.id||state.busy)return;
@@ -1856,7 +1920,7 @@ document.querySelectorAll('[data-format]').forEach(function(button){
  }
  img.addEventListener('load',describeCrop);
  frame.addEventListener('pointerdown',function(event){
-  if(!frame.classList.contains('has-photo')||img.hidden||
+  if(datedReadOnly()||!frame.classList.contains('has-photo')||img.hidden||
      (event.pointerType==='mouse'&&event.button!==0))return;
   const overflow=dimensions();
   if(!overflow)return;

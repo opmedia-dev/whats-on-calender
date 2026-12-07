@@ -267,34 +267,69 @@ function editorGetEvent(id, scope) {
     const count = rawRule.match(/(?:^|;)COUNT=(\d+)/);
     if (count) event.seriesOccurrenceCount = Number(count[1]);
   }
-  if (scope === 'following' && data.selected.recurringEventId && data.master) {
-    const previous = attachmentsFor_(data.selected);
-    const masterFiles = attachmentsFor_(data.master);
-    event.attachments = [...new Map([...previous,...masterFiles]
-      .map(a => [a.fileId || a.fileUrl,a])).values()];
+  // The displayed header depends on the SELECTED OCCURRENCE'S DATE, not
+  // which scope is currently chosen for editing. Previously this only ran
+  // in 'following', so the image disappeared in other scopes and older
+  // occurrence views inherited misleading master attachments.
+  if (data.selected.recurringEventId && data.master) {
+    const date = localEvent_(data.selected,data.master).startDate;
     const history = futureHeaderTimeline_(
       data.master.extendedProperties?.shared?.[FUTURE_HEADER_KEY]);
-    const dated = activeFutureHeader_(history,event.startDate);
-    if (dated) {
-      event.headerImageId = dated.id;
-      event.imageFocus = imageFocus_(dated.focus);
-      event.futureImageFrom = dated.from;
-      if (dated.id !== 'none' && !event.attachments.some(a=>a.fileId===dated.id)) {
-        try {
-          const media = Drive.Files.get(dated.id,{fields:'id,name,mimeType,webViewLink'});
-          if(ACCEPTED_IMAGE_TYPES.includes(media.mimeType)) {
-            event.attachments.push({
-              fileId:media.id,fileUrl:media.webViewLink ||
-                'https://drive.google.com/file/d/'+encodeURIComponent(media.id)+'/view',
-              title:media.name||'Event picture',mimeType:media.mimeType,
-            });
-          } else event.futureImageWarning = 'The scheduled picture is not a supported image.';
-        } catch(error) {
-          event.futureImageWarning = 'The scheduled picture could not be loaded from Google Drive.';
-        }
+    const dated = activeFutureHeader_(history,date);
+    // A one-off Calendar occurrence can have its own picture before the
+    // first future-only change. Match the website's image-selection order.
+    const masterChoice = data.master.extendedProperties?.shared?.[HEADER_IMAGE_KEY] || '';
+    const selectedChoice = data.selected.extendedProperties?.shared?.[HEADER_IMAGE_KEY] || '';
+    const occurrenceOverride = selectedChoice !== masterChoice ? selectedChoice : '';
+    const before = history.length ? futureHeaderBefore_(data.master,history) : event.headerImageId;
+    const originalFocus = imageFocus_(
+      data.selected.extendedProperties?.shared?.[IMAGE_FOCUS_KEY] ||
+      data.master.extendedProperties?.shared?.[IMAGE_FOCUS_KEY]);
+    event.hasPictureTimeline = history.length > 0;
+    event.effectiveHeaderImageId = dated ? dated.id : occurrenceOverride || before;
+    event.effectiveImageFocus = dated ? imageFocus_(dated.focus) : originalFocus;
+    event.futureImageFrom = dated?.from || '';
+    event.selectedImageDate = date;
+    event.scheduledPictureActive = Boolean(dated && dated.id !== 'none');
+    event.scheduledPictureBoundary = Boolean(dated && dated.from === date);
+    event.scheduledImageIds = history.filter(e=>e.id !== 'none').map(e=>e.id);
+    const sources = [
+      ...attachmentsFor_(data.selected),
+      ...attachmentsFor_(data.master),
+      ...attachmentsFor_(data.target),
+    ];
+    // Early releases attached future-only images to the recurrence master.
+    // Filter those out on dates when they are not the effective image: they
+    // would otherwise appear as misleading "gallery" photos on past dates.
+    const activeId = event.effectiveHeaderImageId;
+    const futureOnlyIds = new Set(history.filter(e=>e.reuse !== true).map(e=>e.id));
+    event.attachments = [...new Map(sources
+      .filter(a=>!futureOnlyIds.has(a.fileId) || a.fileId===activeId)
+      .map(a=>[a.fileId || a.fileUrl,a])).values()];
+    // Only include the image active on this date, not scheduled pictures
+    // from later dates. Future media is stored in Drive outside the Calendar
+    // attachments and must still be available for preview.
+    if (activeId && activeId !== 'none' &&
+        !event.attachments.some(a=>a.fileId===activeId)) {
+      try {
+        const media = Drive.Files.get(activeId,{fields:'id,name,mimeType,webViewLink'});
+        if(ACCEPTED_IMAGE_TYPES.includes(media.mimeType)) {
+          event.attachments.push({
+            fileId:media.id,fileUrl:media.webViewLink ||
+              'https://drive.google.com/file/d/'+encodeURIComponent(media.id)+'/view',
+            title:media.name||'Event picture',mimeType:media.mimeType,
+            scheduledOnly:true,
+          });
+        } else event.futureImageWarning = 'The picture for this date is not a supported image.';
+      } catch(error) {
+        event.futureImageWarning = 'The picture for this date could not be loaded from Google Drive.';
       }
-    } else if (history.length) {
-      event.headerImageId = futureHeaderBefore_(data.master,history);
+    }
+    if (scope === 'following') {
+      // The future-only editor changes the effective image. Other scopes
+      // retain their raw master/occurrence settings when saving event details.
+      event.headerImageId = event.effectiveHeaderImageId;
+      event.imageFocus = event.effectiveImageFocus;
     }
   }
   return Object.assign(event, {
@@ -881,6 +916,44 @@ function editorSetFutureHeader(selection) {
     Calendar.Events.patch(changes,EDITOR_CALENDAR_ID,record.master.id,
       {sendUpdates:'none',supportsAttachments:Boolean(changes.attachments)});
     return {saved:true,effectiveFrom:from,eventId:record.master.id,imageId:id};
+  } finally {lock.releaseLock();}
+}
+
+// Undo just the picture instruction that STARTS on the selected date.
+// Earlier/later instructions remain intact, and the picture's Drive file is
+// never deleted. This is different from hiding the picture from this date:
+// undoing reveals the previous instruction (or the original series picture).
+function editorUndoFutureHeaderChange(request) {
+  editorAccess_();
+  if (!request || request.editScope !== 'following' || !request.eventId) {
+    throw new Error('Select From this date onwards to undo a picture change.');
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('Another calendar update is in progress. Try again.');
+  try {
+    const record=fetchTarget_(String(request.eventId),'following');
+    if(!record.selected.recurringEventId || !record.master)
+      throw new Error('Choose a date in the repeating event.');
+    if(String(request.eventRevision||'')!==String(record.selected.etag||''))
+      throw new Error('The event changed while you were editing it. Reload before saving.');
+    const from=record.selected.start?.date ||
+      (record.selected.start?.dateTime && localDate_(record.selected.start.dateTime));
+    isoDate_(from,'Effective date');
+    const shared=Object.assign({},record.master.extendedProperties?.shared||{});
+    const history=futureHeaderTimeline_(shared[FUTURE_HEADER_KEY]);
+    if(!history.some(e=>e.from===from))
+      throw new Error('This date has no picture change to undo.');
+    const beforeId=futureHeaderBefore_(record.master,history);
+    const next=history.filter(e=>e.from!==from);
+    const changes={extendedProperties:{shared:Object.assign(shared,{
+      [FUTURE_HEADER_KEY]:JSON.stringify(next),
+      [FUTURE_HEADER_BASE_KEY]:beforeId,
+    })}};
+    const cleanup=obsoleteFutureAttachmentPatch_(record.master,history,beforeId);
+    if(cleanup)changes.attachments=cleanup;
+    Calendar.Events.patch(changes,EDITOR_CALENDAR_ID,record.master.id,
+      {sendUpdates:'none',supportsAttachments:Boolean(changes.attachments)});
+    return {saved:true,effectiveFrom:from,eventId:record.master.id,undone:true};
   } finally {lock.releaseLock();}
 }
 

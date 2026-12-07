@@ -480,16 +480,41 @@ try {
         editorBootstrap: ()=>success({calendarName:'Parish',timeZone:'Europe/London',
           capabilities:{eventCrud:true,recurring:true,imageUpload:true}}),
         editorListEvents: ()=>success(events),
-        editorGetEvent: (id,scope)=>success({...fixture,
-          id:scope==='series'?'weekly-master':instanceId,
-          editScope:scope,selectedId:instanceId,isInstance:scope!=='series',
-          ...(scope==='series'?{selectedOccurrenceDate:date,seriesStartDate:date}:{})}),
+        editorGetEvent: (id,scope)=>{
+          const dated=window.__datedPictureMode===true;
+          const isPast=window.__datedPicturePast===true;
+          const active=dated&&!isPast;
+          const scheduledId='scheduled-header-001';
+          const scheduledMedia={fileId:scheduledId,
+            fileUrl:'https://drive.google.com/file/d/'+scheduledId+'/view',
+            title:'Scheduled poster',mimeType:'image/png',scheduledOnly:true};
+          success({...fixture,
+            id:scope==='series'?'weekly-master':instanceId,
+            editScope:scope,selectedId:instanceId,isInstance:scope!=='series',
+            ...(scope==='series'?{selectedOccurrenceDate:date,seriesStartDate:date}:{}),
+            ...(dated?{
+              hasPictureTimeline:true,effectiveHeaderImageId:active?scheduledId:'original-header-00001',
+              effectiveImageFocus:active?'73,18':'50,50',
+              futureImageFrom:active?date:'',
+              selectedImageDate:date,
+              scheduledPictureActive:active,scheduledPictureBoundary:active,
+              scheduledImageIds:[scheduledId],
+              attachments:active?[...fixture.attachments,scheduledMedia]:fixture.attachments,
+              headerImageId:scope==='following'&&active?scheduledId:'original-header-00001',
+              imageFocus:scope==='following'&&active?'73,18':'50,50',
+            }:{})});
+        },
         editorSaveEvent: (value)=>{
           window.__saveUploadCalls.push({kind:'save',scope:value.editScope});
           success({saved:true,id:value.editScope==='following'?'new-future-series':
             value.editScope==='series'?'weekly-master':instanceId,
             scope:value.editScope==='following'?'series':value.editScope,
             revision:'new-etag'});
+        },
+        editorUndoFutureHeaderChange: value=>{
+          window.__saveUploadCalls.push({kind:'undo-header',scope:value.editScope,
+            eventId:value.eventId,revision:value.eventRevision});
+          success({saved:true,effectiveFrom:date,eventId:'weekly-master',undone:true});
         },
         editorSetFutureHeader: value=>{
           window.__saveUploadCalls.push({kind:'existing-header',
@@ -594,6 +619,89 @@ try {
     assert.equal(calls[0].scope,'following');
     assert.equal(calls[0].revision,'etag');
     assert.equal(calls[0].imageId,choice);
+  }
+  // Even without a dated timeline yet, the CURRENT main picture should
+  // have a working Stop showing option in future scope. The old UI instead
+  // offered Remove, which the backend rejected as unsupported.
+  await savePage.locator('.event-pill').first().click();
+  await savePage.locator('input[name=scope][value=following]').check();
+  await savePage.waitForFunction(()=>
+    document.querySelector('input[name=scope][value=following]')?.checked &&
+    document.getElementById('status')?.textContent.includes('Loaded from calendar'));
+  assert.equal(await savePage.locator('#attachmentList .attachment-item button.attachment-remove')
+    .filter({hasText:/^Remove$/}).count(),0);
+  await savePage.locator('#attachmentList .attachment-item').first().getByText('Stop showing').click();
+  assert.equal(await savePage.locator('#save').textContent(),'Save picture change');
+  await savePage.locator('#save').click();
+  await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
+  await savePage.locator('#appConfirmYes').click();
+  await savePage.locator('#editorDialog').waitFor({state:'hidden',timeout:12000});
+  const originalStop=await savePage.evaluate(()=>window.__saveUploadCalls.splice(0));
+  assert.deepEqual(originalStop.map(c=>c.kind),['existing-header']);
+  assert.equal(originalStop[0].imageId,'none');
+
+  // Scheduled pictures must render for the selected occurrence in EVERY
+  // edit scope, not disappear unless the future-only scope is checked.
+  await savePage.evaluate(()=>{window.__datedPictureMode=true;window.__datedPicturePast=false});
+  for(const scope of ['occurrence','series','following']){
+    await savePage.locator('.event-pill').first().click();
+    await savePage.locator('#scopeBox').waitFor({state:'visible'});
+    if(scope!=='occurrence'){
+      await savePage.locator('input[name=scope][value='+scope+']').check();
+      await savePage.waitForFunction(scope=>
+        document.querySelector('input[name=scope][value='+scope+']')?.checked &&
+        document.getElementById('status')?.textContent.includes('Loaded from calendar'),scope);
+    }
+    assert.equal(await savePage.locator('#previewHeaderImage').isVisible(),true,scope);
+    assert.match(await savePage.locator('#previewHeaderImage').getAttribute('src'),/scheduled-header-001/,scope);
+    assert.equal(await savePage.locator('#previewHeaderImage').evaluate(el=>el.style.objectPosition),'73% 18%',scope);
+    assert.equal(await savePage.locator('#attachmentList .attachment-item').count(),3,scope);
+    assert.equal(await savePage.locator('#attachmentList .attachment-item button.attachment-remove')
+      .filter({hasText:/^Remove$/}).count(),scope==='following'?0:2,
+      'dated images and future-only scopes must not have a non-working Remove attachment action');
+    if(scope==='following'){
+      assert.equal(await savePage.locator('#attachmentList .undo-dated-picture').isVisible(),true);
+      const stop=savePage.locator('#attachmentList .attachment-item').last().getByText('Stop showing');
+      await stop.click();
+      assert.equal(await savePage.locator('#save').textContent(),'Save picture change');
+      assert.equal(await savePage.locator('#previewHeaderImage').isVisible(),false);
+      await savePage.locator('#save').click();
+      await savePage.locator('#appConfirmYes').click();
+      await savePage.locator('#editorDialog').waitFor({state:'hidden',timeout:12000});
+      const calls=await savePage.evaluate(()=>window.__saveUploadCalls.splice(0));
+      assert.deepEqual(calls.map(x=>x.kind),['existing-header']);
+      assert.equal(calls[0].imageId,'none');
+    }else{
+      assert.equal(await savePage.locator('#imageFocusControls').isVisible(),false);
+      await savePage.locator('#closeEditor').click();
+    }
+  }
+  await savePage.locator('.event-pill').first().click();
+  await savePage.locator('input[name=scope][value=following]').check();
+  await savePage.waitForFunction(()=>document.getElementById('status')?.textContent.includes('Loaded from calendar'));
+  await savePage.locator('#attachmentList .undo-dated-picture').click();
+  await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
+  await savePage.locator('#appConfirmYes').click();
+  const undoCalls=await savePage.evaluate(()=>window.__saveUploadCalls.splice(0));
+  assert.deepEqual(undoCalls.map(x=>x.kind),['undo-header']);
+  assert.equal(undoCalls[0].scope,'following');
+  await savePage.locator('#closeEditor').click();
+
+  // Earlier occurrences must retain their ORIGINAL picture, regardless of
+  // whether the user selects the future-only editing scope.
+  await savePage.evaluate(()=>{window.__datedPicturePast=true});
+  for(const scope of ['occurrence','following']){
+    await savePage.locator('.event-pill').first().click();
+    if(scope==='following'){
+      await savePage.locator('input[name=scope][value=following]').check();
+      await savePage.waitForFunction(()=>
+        document.querySelector('input[name=scope][value=following]')?.checked &&
+        document.getElementById('status')?.textContent.includes('Loaded from calendar'));
+    }
+    assert.match(await savePage.locator('#previewHeaderImage').getAttribute('src'),/original-header-00001/);
+    assert.equal(await savePage.locator('#attachmentList .attachment-item').count(),2,
+      'future-only media must not appear on earlier dates');
+    await savePage.locator('#closeEditor').click();
   }
   await savePage.close();
 
