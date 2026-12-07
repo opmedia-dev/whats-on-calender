@@ -382,18 +382,18 @@ function followingPlan_(record) {
   const master = record.master, selected = record.selected;
   const ruleLines = master.recurrence;
   if (ruleLines.length !== 1 || !/^RRULE:/i.test(ruleLines[0])) {
-    throw new Error('This repeating event has special dates or cancellations. To change its details from this date onwards, use Google Calendar so those changes are kept. You can still change just its picture here.');
+    throw new Error('Some dates have been changed or cancelled. Use Google Calendar to edit future event details. You can change just the picture here.');
   }
   const raw = ruleLines[0], parts = Object.fromEntries(raw.slice(6).split(';').map(item => item.split('=')));
   if (!['DAILY','WEEKLY','MONTHLY','YEARLY'].includes(parts.FREQ) ||
       Object.keys(parts).some(k => !['FREQ','INTERVAL','BYDAY','COUNT','UNTIL'].includes(k)) ||
       (parts.BYDAY && (parts.FREQ !== 'WEEKLY' || !/^(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*$/.test(parts.BYDAY))) ||
       (parts.COUNT && parts.UNTIL)) {
-    throw new Error('This repeating event has a schedule that this editor can\'t safely split. Use Google Calendar to change its details from this date onwards.');
+    throw new Error('This repeating schedule has special rules. Change later event details in Google Calendar.');
   }
   const original = selected.originalStartTime || selected.start;
   const pivot = original?.dateTime || original?.date;
-  if (!pivot) throw new Error('This occurrence has no original start time in Google Calendar. Open it there to make changes.');
+  if (!pivot) throw new Error('This date is missing its original start time. Edit it in Google Calendar.');
   const allDay = Boolean(original.date);
   const startMs = new Date(allDay ? pivot + 'T12:00:00Z' : pivot).getTime();
   if (!Number.isFinite(startMs)) throw new Error('Invalid recurrence start time.');
@@ -403,7 +403,7 @@ function followingPlan_(record) {
   // A rescheduled exception changes the start independently of the rule.
   if (JSON.stringify(selected.start) !== JSON.stringify(original) &&
       (selected.start?.date || selected.start?.dateTime) !== pivot) {
-    throw new Error('This occurrence was moved to another date. Use Google Calendar to change this and later events without losing the move.');
+    throw new Error('This event was moved to another date. Use Google Calendar to change later events safely.');
   }
   const first = startMs === firstMs;
   if (!first) {
@@ -415,10 +415,10 @@ function followingPlan_(record) {
         timeMin: new Date(startMs - 1000).toISOString(), maxResults: 250, pageToken: token,
       });
       if ((response.items || []).some(e => e.recurringEventId === master.id)) {
-        throw new Error('Some later dates have been changed or cancelled. Use Google Calendar to change this and later events without losing those exceptions.');
+        throw new Error('Some later events were changed or cancelled. Edit them in Google Calendar to keep those changes.');
       }
       token = response.nextPageToken;
-      if (++pages >= 12 && token) throw new Error('This series has too many dates for the editor to check safely. Make the change in Google Calendar.');
+      if (++pages >= 12 && token) throw new Error('There are too many dates to check safely. Edit the series in Google Calendar.');
     } while (token);
   }
   let beforeCount = 0;
@@ -431,7 +431,7 @@ function followingPlan_(record) {
       });
       beforeCount += (response.items || []).length;
       token = response.nextPageToken;
-      if (++pages >= 12 && token) throw new Error('This repeating event has too many earlier dates to split safely here. Use Google Calendar.');
+      if (++pages >= 12 && token) throw new Error('This event has too many earlier dates. Use Google Calendar to make this change.');
     } while (token);
     if (!beforeCount || beforeCount >= Number(parts.COUNT)) {
       throw new Error('The editor couldn\'t count the remaining dates. Use Google Calendar to make this change.');
@@ -680,7 +680,7 @@ function editorUploadFutureHeader(form) {
   if (!EDITOR_UPLOAD_FOLDER_ID) throw new Error('File uploads aren\'t set up yet. Ask the parish website administrator.');
   if (!form || form.editScope !== 'following' || !form.eventId || !form.attachment ||
       form.imageRole !== 'header') {
-    throw new Error('Open a repeating event, choose This date and later dates, then select a main picture.');
+    throw new Error('Open a repeating event, select From this date onwards and choose a main picture.');
   }
   const blob = form.attachment;
   const mimeType = String(blob.getContentType() || '').toLowerCase();
@@ -698,23 +698,23 @@ function editorUploadFutureHeader(form) {
   try {
     const record = fetchTarget_(String(form.eventId),'following');
     if (!record.selected.recurringEventId || !record.master) {
-      throw new Error('Open a particular date of the repeating event before choosing the new picture.');
+      throw new Error('Choose a date in the repeating event before adding a new picture.');
     }
     if (String(form.eventRevision || '') !== String(record.selected.etag || '')) {
-      throw new Error('This event has changed since you opened it. Reload it before uploading your picture.');
+      throw new Error('The event changed while you were editing it. Reload before uploading.');
     }
-    if (record.master.status === 'cancelled') throw new Error('This repeating event has been cancelled. It can\'t be updated.');
+    if (record.master.status === 'cancelled') throw new Error('This repeating event was cancelled and cannot be changed.');
     const from = record.selected.start?.date ||
       (record.selected.start?.dateTime && localDate_(record.selected.start.dateTime));
     isoDate_(from,'Effective date');
     const oldAttachments = attachmentsFor_(record.master).map(a => ({
       fileUrl:a.fileUrl,title:a.title,mimeType:a.mimeType,
     }));
-    if (oldAttachments.length >= 25) throw new Error('This repeating event already has 25 files. Remove an attachment before adding another.');
+    if (oldAttachments.length >= 25) throw new Error('This event has 25 files, the maximum allowed. Remove a file to add another.');
     const shared = Object.assign({},record.master.extendedProperties?.shared || {});
     const history = futureHeaderTimeline_(shared[FUTURE_HEADER_KEY]);
     if (!history.some(e => e.from === from) && history.length >= 10) {
-      throw new Error('This event already has 10 scheduled picture changes. Ask the website administrator to review the older pictures before adding more.');
+      throw new Error('This event already has 10 picture changes scheduled. Ask the website administrator to review them.');
     }
     const file = Drive.Files.create({
       name, mimeType, parents:[EDITOR_UPLOAD_FOLDER_ID],
@@ -725,7 +725,7 @@ function editorUploadFutureHeader(form) {
       .sort((a,b) => a.from.localeCompare(b.from));
     const serialised = JSON.stringify(next);
     if (serialised.length > 1000) {
-      throw new Error('This event has too many saved picture changes for Google Calendar. Ask the website administrator to review them.');
+      throw new Error('There are too many picture changes to save. Ask the website administrator to review them.');
     }
     const attachment = {
       fileUrl:file.webViewLink || 'https://drive.google.com/file/d/'+encodeURIComponent(file.id)+'/view',
@@ -745,7 +745,7 @@ function editorRemoveAttachment(id, scope, revision, attachmentKey) {
   editorAccess_();
   const editScope = String(scope || 'occurrence');
   if (editScope === 'following') {
-    throw new Error('The editor can\'t remove a file from only the later dates of a repeating series. Make that change in Google Calendar first.');
+    throw new Error('This editor cannot remove a file from future dates only. Use Google Calendar.');
   }
   if (!['occurrence','series'].includes(editScope)) throw new Error('Select an editing scope first.');
   const key = String(attachmentKey || '').trim();
@@ -901,7 +901,7 @@ function editorSaveMonthlyPoster(form) {
     const existing = monthlyPosterRecord_(month);
     const revision = String(form.revision || '');
     if ((existing?.etag || '') !== revision) {
-      throw new Error('Someone has replaced this month\'s poster. Reload it before uploading another.');
+      throw new Error('The monthly poster was replaced. Reload it before uploading another.');
     }
     // Both operations run inside one backend request. Only the newly uploaded
     // file is attached; older Drive files remain intact for historical safety.
@@ -956,7 +956,7 @@ function editorDeleteMonthlyPoster(requestedMonth, revision) {
     const existing = monthlyPosterRecord_(month);
     if (!existing) return { removed: true, month };
     if (existing.etag !== revision) {
-      throw new Error('This month\'s poster has changed. Reload it before removing it.');
+      throw new Error('The monthly poster has changed. Reload it before removing it.');
     }
     Calendar.Events.remove(EDITOR_CALENDAR_ID, existing.id, { sendUpdates: 'none' });
     // Unlink rather than delete the historical file in Drive.
