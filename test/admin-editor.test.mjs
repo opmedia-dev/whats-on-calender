@@ -71,9 +71,9 @@ test('event type is explicit metadata, with conservative fallback for older cale
 
 test('read-only calendar accounts cannot list or edit parish events', () => {
   const { context, events } = setup('reader');
-  assert.throws(() => context.editorBootstrap(), /does not have permission/);
-  assert.throws(() => context.editorListEvents('2026-11-01', '2026-11-30'), /does not have permission/);
-  assert.throws(() => context.editorSaveEvent({}), /does not have permission/);
+  assert.throws(() => context.editorBootstrap(), /viewing access only/);
+  assert.throws(() => context.editorListEvents('2026-11-01', '2026-11-30'), /viewing access only/);
+  assert.throws(() => context.editorSaveEvent({}), /viewing access only/);
   assert.equal(events.length, 0);
 });
 
@@ -81,7 +81,7 @@ test('authorised editors can query a month or week but not arbitrary historical 
   const { context } = setup();
   assert.equal(context.editorBootstrap().calendarName, 'Parish');
   assert.equal(context.editorListEvents('2026-11-01', '2026-11-30').length, 1);
-  assert.throws(() => context.editorListEvents('2020-01-01', '2021-01-01'), /within 93 days/);
+  assert.throws(() => context.editorListEvents('2020-01-01', '2021-01-01'), /no more than 93 days/);
 });
 
 test('a calendar event category can be saved without altering an unchanged HTML description', () => {
@@ -152,9 +152,9 @@ test('custom recurrence supports selected weekdays, intervals and termination', 
     ends:'until',until:'2027-03-01'}});
   assert.match(events[1].body.recurrence[0],/^RRULE:FREQ=MONTHLY;INTERVAL=3;UNTIL=20270301T235959Z$/);
   assert.throws(()=>context.editorSaveEvent({...payload,customRepeat:{unit:'WEEKLY',
-    interval:0,days:['TU'],ends:'never'}}),/Repeat interval/);
+    interval:0,days:['TU'],ends:'never'}}),/repeat interval between 1 and 99/);
   assert.throws(()=>context.editorSaveEvent({...payload,customRepeat:{unit:'WEEKLY',
-    interval:1,days:[],ends:'never'}}),/Choose at least one weekday/);
+    interval:1,days:[],ends:'never'}}),/Select at least one day of the week/);
 });
 
 test('editor exposes a signed-in attachment handler while preserving existing attachments', () => {
@@ -197,7 +197,7 @@ test('header image metadata is event-scoped and rejects a file from another draf
   assert.equal(events[0].body.extendedProperties.shared.otherField,'preserve');
   context.editorSaveEvent({...input,headerImageId:'none'});
   assert.equal(events[1].body.extendedProperties.shared.woHeaderImageId,'none');
-  assert.throws(()=>context.editorSaveEvent({...input,headerImageId:'drive-from-another-event'}),/not attached to this event/);
+  assert.throws(()=>context.editorSaveEvent({...input,headerImageId:'drive-from-another-event'}),/isn't attached to this event/);
   assert.equal(events.length,2, 'rejected cross-event header must not modify the calendar');
 });
 
@@ -217,7 +217,7 @@ test('non-recurring attachments may be detached without deleting a Drive file',(
  assert.equal(events[0].body.attachments[0].title,'Handout');
  assert.equal(events[0].body.extendedProperties.shared.woHeaderImageId,'none');
  assert.throws(()=>context.editorRemoveAttachment(event.id,'occurrence','outdated-etag','download-pdf'),/changed/);
- assert.throws(()=>context.editorRemoveAttachment(event.id,'occurrence',event.etag,'foreign-file'),/not attached/);
+ assert.throws(()=>context.editorRemoveAttachment(event.id,'occurrence',event.etag,'foreign-file'),/no longer attached/);
  assert.equal(events.length,1);
 });
 
@@ -234,7 +234,7 @@ test('public sync separates header photo, additional gallery pictures and downlo
   assert.match(shared, /wo-detail-gallery/);
   assert.match(frontend, /id="imageRole"/);
   assert.match(frontend, /Use as header/);
-  assert.match(frontend, /No header image \(use category placeholder\)/);
+  assert.match(frontend, /Use a category label instead of a main picture/);
   assert.match(frontend, /attachment-thumb/);
   assert.match(frontend, /headerMediaSelection/);
   assert.match(frontend, /frame\.setPointerCapture\(event\.pointerId\)/);
