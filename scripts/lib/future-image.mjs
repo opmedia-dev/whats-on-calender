@@ -5,7 +5,7 @@ export function headerImageTimeline(raw) {
   let data;
   try { data=JSON.parse(raw); } catch { throw new Error('Malformed future-header image timeline'); }
   if (!Array.isArray(data) || data.length > 10 ||
-      data.some(e=>!e||typeof e.from!=='string'||!/\d{4}-\d{2}-\d{2}/.test(e.from)||
+      data.some(e=>!e||typeof e.from!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.from)||
         typeof e.id!=='string'||!(/^[A-Za-z0-9_-]{10,}$/.test(e.id)))) {
     throw new Error('Invalid future-header image timeline');
   }
