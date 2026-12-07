@@ -257,6 +257,46 @@ function editorGetEvent(id, scope) {
     event.seriesStartDate = localEvent_(data.master).startDate;
     event.selectedOccurrenceDate = selected.startDate;
   }
+  if (data.master && data.recurring) {
+    // Date limits come from the actual calendar rule. Showing the UNTIL date
+    // helps distinguish an event whose recurrence ends in December from a
+    // date-effective image that should continue to January and beyond.
+    const rawRule = (data.master.recurrence || []).find(line => /^RRULE:/i.test(line)) || '';
+    const until = rawRule.match(/(?:^|;)UNTIL=(\d{4})(\d{2})(\d{2})/);
+    if (until) event.seriesEndsOn = until[1]+'-'+until[2]+'-'+until[3];
+    const count = rawRule.match(/(?:^|;)COUNT=(\d+)/);
+    if (count) event.seriesOccurrenceCount = Number(count[1]);
+  }
+  if (scope === 'following' && data.selected.recurringEventId && data.master) {
+    const previous = attachmentsFor_(data.selected);
+    const masterFiles = attachmentsFor_(data.master);
+    event.attachments = [...new Map([...previous,...masterFiles]
+      .map(a => [a.fileId || a.fileUrl,a])).values()];
+    const history = futureHeaderTimeline_(
+      data.master.extendedProperties?.shared?.[FUTURE_HEADER_KEY]);
+    const dated = activeFutureHeader_(history,event.startDate);
+    if (dated) {
+      event.headerImageId = dated.id;
+      event.imageFocus = imageFocus_(dated.focus);
+      event.futureImageFrom = dated.from;
+      if (dated.id !== 'none' && !event.attachments.some(a=>a.fileId===dated.id)) {
+        try {
+          const media = Drive.Files.get(dated.id,{fields:'id,name,mimeType,webViewLink'});
+          if(ACCEPTED_IMAGE_TYPES.includes(media.mimeType)) {
+            event.attachments.push({
+              fileId:media.id,fileUrl:media.webViewLink ||
+                'https://drive.google.com/file/d/'+encodeURIComponent(media.id)+'/view',
+              title:media.name||'Event picture',mimeType:media.mimeType,
+            });
+          } else event.futureImageWarning = 'The scheduled picture is not a supported image.';
+        } catch(error) {
+          event.futureImageWarning = 'The scheduled picture could not be loaded from Google Drive.';
+        }
+      }
+    } else if (history.length) {
+      event.headerImageId = futureHeaderBefore_(data.master,history);
+    }
+  }
   return Object.assign(event, {
     selectedId: id, editScope: scope || 'occurrence',
     attachmentScope: seriesMode ? 'series' : scope || 'occurrence',
