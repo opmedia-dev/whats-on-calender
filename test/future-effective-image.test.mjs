@@ -35,7 +35,7 @@ function fixture() {
           writes.push({changes,id,options});
           assert.equal(id,master.id,'only master metadata may change');
           assert.equal(changes.recurrence,undefined,'RRULE/EXDATE must not be touched');
-          master.attachments=changes.attachments;
+          if(changes.attachments)master.attachments=changes.attachments;
           master.extendedProperties.shared=changes.extendedProperties.shared;
           return {id,etag:'new-master-etag'};
         },
@@ -88,6 +88,8 @@ test('date-effective artwork preserves existing RRULE, EXDATE and attachments',(
   assert.match(sync,/futureHeaderForDate\(timeline,eventDate\)/);
   assert.match(sync,/!futureIds\.has\(a\.fileId\)/,
     'historical instances must not use future poster through legacy first-image fallback');
+  assert.match(sync,/timeline\.filter\(x=>!x\.reuse/,
+    'reused event photos must remain visible on earlier occurrences');
 });
 
 test('subsequent future-only art replaces effective header from new date without deleting earlier art',()=>{
@@ -122,4 +124,90 @@ test('timeline rejects corrupt date data and applies date cutoffs deterministica
   assert.equal(futureHeaderForDate(timeline,'2026-12-13'),null);
   assert.equal(futureHeaderForDate(timeline,'2027-01-01').id,'future-photo-0001');
   assert.equal(futureHeaderForDate(timeline,'2027-02-01').id,'future-photo-0002');
+});
+
+test('choosing an already attached image updates only future artwork, not the calendar dates',()=>{
+ const f=fixture();
+ const earlier=f.master.attachments[0].fileId;
+ f.master.attachments.push({
+  fileId:'existing-gallery-pic-123',fileUrl:'https://drive.google.com/file/d/existing-gallery-pic-123/view',
+  title:'Gallery picture',mimeType:'image/jpeg',
+ });
+ const originalRecurrence=JSON.stringify(f.master.recurrence);
+ const before=JSON.stringify(f.master.attachments);
+ const result=f.context.editorSetFutureHeader({
+  eventId:f.selected.id,editScope:'following',eventRevision:f.selected.etag,
+  headerImageId:'existing-gallery-pic-123',imageFocus:'10,40',
+ });
+ assert.equal(result.saved,true);
+ assert.equal(result.effectiveFrom,'2026-12-14');
+ assert.equal(f.writes.length,1);
+ assert.equal(JSON.stringify(f.master.recurrence),originalRecurrence);
+ assert.equal(JSON.stringify(f.master.attachments),before);
+ assert.equal(f.master.extendedProperties.shared.woHeaderImageId,earlier);
+ assert.equal(f.writes[0].changes.attachments,undefined,
+  'existing master attachment must not be duplicated');
+ const timeline=headerImageTimeline(f.master.extendedProperties.shared.woHeaderTimeline);
+ assert.equal(timeline[0].reuse,true);
+ assert.equal(futureHeaderForDate(timeline,'2026-12-13'),null);
+ assert.equal(futureHeaderForDate(timeline,'2026-12-14').id,'existing-gallery-pic-123');
+ assert.equal(futureHeaderForDate(timeline,'2026-12-14').focus,'10,40');
+});
+
+test('a picture attached only to the selected occurrence is safely referenced by its master',()=>{
+ const f=fixture();
+ f.selected.attachments=[{
+  fileId:'instance-pic-456789',fileUrl:'https://drive.google.com/file/d/instance-pic-456789/view',
+  title:'Instance photo',mimeType:'image/png',
+ }];
+ const result=f.context.editorSetFutureHeader({
+  eventId:f.selected.id,editScope:'following',eventRevision:f.selected.etag,
+  headerImageId:'instance-pic-456789',imageFocus:'50,50',
+ });
+ assert.equal(result.saved,true);
+ assert.equal(f.master.attachments.length,2,'existing attachment reference should be copied without Drive upload');
+ assert.equal(f.master.attachments[1].title,'Instance photo');
+ assert.equal(f.writes[0].changes.attachments.length,2);
+ assert.equal(f.writes[0].options.supportsAttachments,true);
+ assert.equal(f.master.recurrence.length,2);
+});
+
+test('choosing no main picture from a date leaves earlier events unchanged',()=>{
+ const f=fixture();
+ const res=f.context.editorSetFutureHeader({
+  eventId:f.selected.id,editScope:'following',eventRevision:f.selected.etag,
+  headerImageId:'none',imageFocus:'50,50',
+ });
+ assert.equal(res.saved,true);
+ const history=headerImageTimeline(f.master.extendedProperties.shared.woHeaderTimeline);
+ assert.equal(futureHeaderForDate(history,'2026-12-13'),null);
+ assert.equal(futureHeaderForDate(history,'2026-12-14').id,'none');
+ assert.equal(f.master.extendedProperties.shared.woHeaderImageId,'original-poster-id');
+ assert.equal(f.master.attachments.length,1);
+});
+
+test('existing-image selection rejects unknown Drive files, stale revisions and unrelated scope',()=>{
+ const f=fixture();
+ const input={eventId:f.selected.id,editScope:'following',eventRevision:f.selected.etag,
+  headerImageId:'random-other-event-1234',imageFocus:'50,50'};
+ assert.throws(()=>f.context.editorSetFutureHeader(input),/not attached/);
+ assert.throws(()=>f.context.editorSetFutureHeader({...input,headerImageId:'none',eventRevision:'stale'}),/Reload/);
+ assert.throws(()=>f.context.editorSetFutureHeader({...input,editScope:'series'}),/From this date onwards/);
+ assert.equal(f.writes.length,0);
+});
+
+test('newly uploaded future pictures stay hidden from older dates when selected again',()=>{
+ const f=fixture();
+ const first=f.context.editorUploadFutureHeader(f.payload);
+ f.selected.start.dateTime='2027-02-01T10:00:00+00:00';
+ const result=f.context.editorSetFutureHeader({
+  eventId:f.selected.id,editScope:'following',eventRevision:f.selected.etag,
+  headerImageId:first.fileId,imageFocus:'30,70',
+ });
+ assert.equal(result.saved,true);
+ const timeline=headerImageTimeline(f.master.extendedProperties.shared.woHeaderTimeline);
+ assert.equal(timeline[0].reuse,undefined);
+ assert.equal(timeline[1].reuse,undefined);
+ assert.equal(futureHeaderForDate(timeline,'2026-12-13'),null);
+ assert.equal(futureHeaderForDate(timeline,'2027-02-01').id,first.fileId);
 });
