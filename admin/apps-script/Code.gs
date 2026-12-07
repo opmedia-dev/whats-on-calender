@@ -15,6 +15,7 @@ const HEADER_IMAGE_KEY = 'woHeaderImageId';
 // A bounded list of future-effective header images on the recurring master.
 // Stored separately from the RRULE so date exceptions/cancellations are safe.
 const FUTURE_HEADER_KEY = 'woHeaderTimeline';
+const FUTURE_HEADER_BASE_KEY = 'woHeaderBeforeTimeline';
 const IMAGE_FOCUS_KEY = 'woImageFocus';
 const FEATURED_KEY = 'woFeatured';
 const MONTHLY_NOTICE_KEY = 'woMonthlyNotice';
@@ -676,6 +677,40 @@ function futureHeaderTimeline_(value) {
   return entries;
 }
 
+// Snapshot the picture shown before a date-effective change. This is essential
+// when a new poster would otherwise be the first attachment on the recurring
+// master, making it appear on older occurrences as well.
+function futureHeaderBefore_(master, history) {
+  const shared = master.extendedProperties?.shared || {};
+  if (Object.prototype.hasOwnProperty.call(shared,FUTURE_HEADER_BASE_KEY)) {
+    return shared[FUTURE_HEADER_BASE_KEY];
+  }
+  const original = shared[HEADER_IMAGE_KEY];
+  if (original === 'none') return 'none';
+  if (original && /^[A-Za-z0-9_-]{10,}$/.test(original)) return original;
+  const futureIds = new Set(history.filter(e => !e.reuse).map(e => e.id));
+  const previous = attachmentsFor_(master).find(a =>
+    ACCEPTED_IMAGE_TYPES.includes(a.mimeType) && a.fileId && !futureIds.has(a.fileId));
+  return previous?.fileId || 'none';
+}
+
+// Older future-only uploads were attached to the recurrence master, which
+// made them visible on past dates in Google Calendar. Remove only these known
+// date-effective attachment references, never the Drive files or RRULE.
+function obsoleteFutureAttachmentPatch_(master, history, originalId) {
+  const discard = new Set(history.filter(e =>
+    e.reuse !== true && e.id !== originalId && e.id !== 'none').map(e => e.id));
+  const all = attachmentsFor_(master);
+  const retained = all.filter(a => !discard.has(a.fileId));
+  return retained.length === all.length ? null : retained.map(a => ({
+    fileUrl:a.fileUrl,title:a.title,mimeType:a.mimeType,
+  }));
+}
+
+function activeFutureHeader_(history, date) {
+  return history.filter(e => e.from <= date).sort((a,b) => a.from.localeCompare(b.from)).at(-1) || null;
+}
+
 function editorUploadFutureHeader(form) {
   editorAccess_();
   if (!EDITOR_UPLOAD_FOLDER_ID) throw new Error('File uploads aren\'t set up yet. Ask the parish website administrator.');
@@ -708,12 +743,10 @@ function editorUploadFutureHeader(form) {
     const from = record.selected.start?.date ||
       (record.selected.start?.dateTime && localDate_(record.selected.start.dateTime));
     isoDate_(from,'Effective date');
-    const oldAttachments = attachmentsFor_(record.master).map(a => ({
-      fileUrl:a.fileUrl,title:a.title,mimeType:a.mimeType,
-    }));
-    if (oldAttachments.length >= 25) throw new Error('This event has 25 files, the maximum allowed. Remove a file to add another.');
     const shared = Object.assign({},record.master.extendedProperties?.shared || {});
     const history = futureHeaderTimeline_(shared[FUTURE_HEADER_KEY]);
+    const beforeId = futureHeaderBefore_(record.master,history);
+    const oldAttachments = obsoleteFutureAttachmentPatch_(record.master,history,beforeId);
     if (!history.some(e => e.from === from) && history.length >= 10) {
       throw new Error('This event already has 10 picture changes scheduled. Ask the website administrator to review them.');
     }
@@ -728,14 +761,16 @@ function editorUploadFutureHeader(form) {
     if (serialised.length > 1000) {
       throw new Error('There are too many picture changes to save. Ask the website administrator to review them.');
     }
-    const attachment = {
-      fileUrl:file.webViewLink || 'https://drive.google.com/file/d/'+encodeURIComponent(file.id)+'/view',
-      title:file.name || name,mimeType:file.mimeType || mimeType,
-    };
-    Calendar.Events.patch({
-      attachments:oldAttachments.concat([attachment]),
-      extendedProperties:{shared:Object.assign(shared,{[FUTURE_HEADER_KEY]:serialised})},
-    },EDITOR_CALENDAR_ID,record.master.id,{sendUpdates:'none',supportsAttachments:true});
+    // A future-only photo MUST NOT be attached to the recurrence master.
+    // Calendar automatically carries master attachments to ALL occurrences,
+    // including dates before the effective date. The website resolves the
+    // Drive file directly from the timeline instead.
+    const patch = {extendedProperties:{shared:Object.assign(shared,{
+      [FUTURE_HEADER_KEY]:serialised,[FUTURE_HEADER_BASE_KEY]:beforeId,
+    })}};
+    if(oldAttachments)patch.attachments=oldAttachments;
+    Calendar.Events.patch(patch,EDITOR_CALENDAR_ID,record.master.id,
+      {sendUpdates:'none',supportsAttachments:Boolean(oldAttachments)});
     return {uploaded:true,effectiveFrom:from,eventId:record.master.id,fileId:file.id};
   } finally { lock.releaseLock(); }
 }
@@ -779,13 +814,12 @@ function editorSetFutureHeader(selection) {
     const attachment = id === 'none' ? null :
       masterFiles.concat(currentFiles).find(a =>
         a.fileId === id && ACCEPTED_IMAGE_TYPES.includes(a.mimeType));
-    if (id !== 'none' && !attachment) {
+    const previouslyUploaded = history.some(e => e.id === id && !e.reuse);
+    if (id !== 'none' && !attachment && !previouslyUploaded) {
       throw new Error('That picture is not attached to this event. Reload and choose another.');
     }
-    // Uploaded future-only pictures remain excluded from older occurrences.
-    // Pre-existing gallery/header images may still appear on older dates.
-    const reuse = id !== 'none' &&
-      !history.some(e => e.id === id && e.reuse !== true);
+    const beforeId = futureHeaderBefore_(record.master,history);
+    const reuse = id !== 'none' && !previouslyUploaded;
     const entry = {from,id,focus:imageFocus_(selection.imageFocus)};
     if (reuse) entry.reuse = true;
     const next = history.filter(e => e.from !== from).concat([entry])
@@ -795,14 +829,15 @@ function editorSetFutureHeader(selection) {
       throw new Error('There are too many picture changes to save. Ask the website administrator to review them.');
     }
     const changes = {extendedProperties:{
-      shared:Object.assign(shared,{[FUTURE_HEADER_KEY]:serialised}),
+      shared:Object.assign(shared,{
+        [FUTURE_HEADER_KEY]:serialised,[FUTURE_HEADER_BASE_KEY]:beforeId,
+      }),
     }};
-    if (attachment && !masterFiles.some(a => a.fileId === id)) {
-      if (masterFiles.length >= 25) throw new Error('This event has 25 files, the maximum allowed. Remove a file to add another.');
-      changes.attachments = masterFiles.map(a => ({
-        fileUrl:a.fileUrl,title:a.title,mimeType:a.mimeType,
-      })).concat([{fileUrl:attachment.fileUrl,title:attachment.title,mimeType:attachment.mimeType}]);
-    }
+    const cleanup = obsoleteFutureAttachmentPatch_(record.master,history,beforeId);
+    if(cleanup)changes.attachments=cleanup;
+    // Selected-occurrence attachments stay on that occurrence; the publisher
+    // fetches the chosen file by its trusted Drive ID, without copying it to
+    // the master and exposing it on earlier dates.
     Calendar.Events.patch(changes,EDITOR_CALENDAR_ID,record.master.id,
       {sendUpdates:'none',supportsAttachments:Boolean(changes.attachments)});
     return {saved:true,effectiveFrom:from,eventId:record.master.id,imageId:id};
