@@ -889,7 +889,7 @@ function editorSaveMonthlyPoster(form) {
     throw new Error('Choose a JPG, PNG, WebP or another supported picture, or a PDF.');
   }
   if (IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION.includes(mime)) {
-    throw new Error('Convert this image to WebP using the Event Manager before uploading.');
+    throw new Error('This picture must be converted to WebP first. Choose the file again in the Event Manager.');
   }
   const name = String(blob.getName() || '').trim().replace(/[\\\/\u0000-\u001f]/g, '_').slice(0, 170);
   if (!name) throw new Error('Choose a poster file with a name.');
