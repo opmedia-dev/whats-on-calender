@@ -51,7 +51,10 @@ For attachments, nominate a parish-controlled Google Drive folder shared
 with the editors (permission to add files). Set its **folder ID** as
 `EDITOR_UPLOAD_FOLDER_ID` in `Code.gs`, then enable the advanced Google
 Drive API service alongside Calendar. Uploads are limited to 8 MB each and
-supported image, PDF, Word, Excel and text files; uploaded assets are made
+common raster image (JPEG, PNG, WebP, GIF, AVIF, TIFF, BMP, HEIC and HEIF),
+PDF, Word, Excel and text files. HEIC/HEIF and BMP images are converted to
+WebP in the browser for reliable website rendering. SVG and other potentially
+active or unrecognised formats are intentionally blocked. Uploaded assets are made
 viewable to anyone with their link because the public site must show them.
 **Never upload private or confidential documents.** The app requests a
 Drive OAuth scope in addition to Calendar access. Editors should confirm
@@ -100,7 +103,7 @@ legacy events** without an explicit choice.
   `Image placement` selector: **Use as event header** or **Add to
   listing/gallery**. PDF/Word/Excel/text files remain under Downloads.
 - **When an image is selected in the editor**, Save event now saves the calendar data and uploads the selected image together. The operation reports separate calendar/save/upload results, preserves the selected file on failure, and restores controls even if refresh fails. Drive upload requires `EDITOR_UPLOAD_FOLDER_ID` to be set in the Apps Script source and a new web-app deployment version.
-- **Faster uploads:** the editor now offers an enabled-by-default **Optimise large pictures** option. JPEG/PNG/WebP files of 700 KB or more can be converted to a smaller WebP copy (longest side at most 2400px) in the browser before transfer. The local original is untouched. Untick to upload the exact original; GIFs and documents are unchanged. Compression falls back to the original when not supported or not beneficial.
+- **Faster uploads:** the editor offers an enabled-by-default **Optimise large pictures** option. JPEG, PNG, WebP, AVIF and TIFF files of 700 KB or more may be converted to a smaller WebP copy (longest side at most 2400px) in the browser before transfer. HEIC/HEIF and BMP must be converted before uploading because hosted website image processing does not support every source codec. Animated GIFs and PDFs remain unchanged. The local original is untouched. Untick to upload the exact original; GIFs and documents are unchanged. Compression falls back to the original when not supported or not beneficial.
 - **Image repositioning:** drag the image directly in the website preview for fine adjustments, or choose from a **3 × 3 focal-point picker** in the media controls (outside the preview card). The preview frame now captures pointer movement and disables the browser's native image drag, including for existing Drive thumbnails. If an image already matches the card's exact aspect ratio, the editor explains why moving it cannot change the visible crop. The crop position is stored as `woImageFocus` (two 0–100 percentages) and reused across public cards; full-resolution event detail images remain unchanged.
 - **Recurring series date context:** when editing an occurrence and selecting **All events in the series**, the editor continues to show that occurrence's date, alongside the series' original first date. The displayed occurrence dates are locked as references so changing an event time or description cannot accidentally move the first occurrence or the entire recurrence schedule. Use Google Calendar to intentionally move the series to a different calendar date.
 - **Remove attachments:** an existing image or document has a **Remove** action with an on-site confirmation. It detaches the file from the selected occurrence or entire series, keeping the original Google Drive file untouched. For **This event and future events**, first save the future split, then remove the file from the new series. Save or reset other pending changes before removal. Header selection updates when the removed image was the header, and public embeds update after the next successful sync.
