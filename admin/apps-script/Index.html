@@ -1764,7 +1764,7 @@ $('resetChanges').addEventListener('click',function(){if(state.id){state.dirty=f
 document.querySelectorAll('input[name=scope]').forEach(function(el){el.addEventListener('change',async function(){
  if(!el.checked||!state.id)return;
  if(state.dirty){
-  const ok=await askAction({title:'Change editing scope?',message:'Changing which dates you're editing will discard any unsaved changes.',confirmText:'Discard changes and switch',danger:true});
+  const ok=await askAction({title:'Change editing scope?',message:'Changing which dates you are editing will discard any unsaved changes.',confirmText:'Discard changes and switch',danger:true});
   if(!ok){
    const original=document.querySelector('input[name=scope][value='+state.scope+']');if(original)original.checked=true;
    return;
