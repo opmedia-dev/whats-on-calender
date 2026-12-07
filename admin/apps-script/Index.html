@@ -625,7 +625,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
     <div class="form-group-heading"><span class="section-number" aria-hidden="true">04</span><div><h3>Pictures and files</h3><p>Add photos or documents</p></div></div>
     <div class="field attachments-field">
      <label>Files already attached</label>
-     <p class="help">Choose a main picture for event cards. Other photos go in the gallery.</p>
+     <p class="help">The main picture appears on event cards. Other photos go in the gallery; documents appear under Downloads.</p>
      <div id="attachmentList" class="attachment-list"><span class="muted">No attachments yet</span></div>
      <p id="headerImageHint" class="help">No main picture chosen. Older events may use the first attached photo.</p>
      <div id="imageFocusControls" class="crop-editor" hidden>
@@ -671,7 +671,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
     <details class="upload-options">
      <summary>Picture size and format</summary>
      <label class="check" for="optimiseUpload"><input id="optimiseUpload" type="checkbox" checked> Make large pictures smaller before uploading</label>
-     <p class="help">Large pictures can be made smaller before uploading. Some formats are converted to WebP. Your original file stays unchanged.</p>
+     <p class="help">Large pictures may be reduced to WebP. HEIC, HEIF and BMP are converted for the website. GIFs and documents are unchanged. The original file on your device is unchanged.</p>
     </details>
     <div class="upload-actions">
      <p class="help" id="futureImageHint">Select <strong>Save and upload</strong> to add this file.</p>
@@ -694,7 +694,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
     <div class="preview-info"><h3 id="pvTitle">Your event title</h3><p id="pvDate">Select an event date</p><p id="pvLocation" hidden></p></div>
    </div>
    <div id="previewDescription">Your event description will appear here.</div>
-   <p class="help">The website updates after you save.</p>
+   <p class="help">The website shows saved changes at its next update.</p>
   </div>
  </aside>
 </div>
@@ -718,7 +718,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
             <button id="monthlyThisMonth" type="button" class="btn">This month</button>
             <button id="monthlyNextMonth" type="button" class="btn">Next month</button>
           </div>
-          <p class="help">This month's and next month's posters appear before the featured events.</p>
+          <p class="help">This month's and next month's posters can appear before featured events.</p>
         </div>
         <div class="monthly-field">
           <label for="monthlyFile">Poster file</label>
@@ -734,7 +734,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
         <input id="monthlyRevision" name="revision" type="hidden">
       </form>
       <p id="monthlyStatus" class="monthly-status" role="status" aria-live="polite">Choose a month to see its poster.</p>
-      <p class="help">The website updates after you save.</p>
+      <p class="help">The website shows saved changes at its next update.</p>
     </section>
     <section class="monthly-preview-panel" aria-label="Website card preview">
       <div class="monthly-preview-top">
