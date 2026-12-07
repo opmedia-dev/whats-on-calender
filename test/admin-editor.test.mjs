@@ -166,6 +166,16 @@ test('editor exposes a signed-in attachment handler while preserving existing at
   assert.match(backend, /Drive\.Permissions\.create/);
   assert.match(backend, /MAX_EVENT_UPLOAD_BYTES = 8 \* 1024 \* 1024/);
   assert.match(frontend, /editorUploadFile/);
+  // Accept MIME types in the server rather than trusting file-picker filters.
+  const {context}=setup();
+  const imageTypes=Array.from(vm.runInContext('ACCEPTED_IMAGE_TYPES',context));
+  for (const mime of ['image/jpeg','image/png','image/webp','image/gif',
+    'image/avif','image/tiff','image/bmp','image/heic','image/heif']) {
+    assert.ok(imageTypes.includes(mime),mime+' is a supported event image');
+  }
+  assert.equal(imageTypes.includes('image/svg+xml'),false,'reject active SVG uploads');
+  assert.match(frontend,/image\\/jpeg,image\\/png,image\\/webp,image\\/gif/);
+  assert.match(sync,/IMAGE_TYPES\\.test\\(a\\.mimeType\\)/);
 });
 
 test('header image metadata is event-scoped and rejects a file from another draft', () => {
