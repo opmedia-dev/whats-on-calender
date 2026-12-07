@@ -650,6 +650,8 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
    <form id="uploadForm" class="upload-form" enctype="multipart/form-data">
     <input type="hidden" name="eventId" id="uploadEventId">
     <input type="hidden" name="editScope" id="uploadEditScope" value="occurrence">
+     <input type="hidden" name="eventRevision" id="uploadEventRevision">
+     <input type="hidden" name="imageFocus" id="uploadImageFocus">
     <div class="upload-heading"><strong>Add an image or attachment</strong><small>Images, PDF, Word or Excel · Up to 8 MB</small></div>
     <div class="upload-dropzone" id="uploadDropzone">
      <input type="file" name="attachment" id="uploadAttachment" class="upload-file-input" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/bmp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.avif,.tif,.tiff,.bmp,.heic,.heif,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.txt">
@@ -672,7 +674,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
      <p class="help">Large images can be reduced to WebP before upload. HEIC, HEIF and BMP are converted for website compatibility; PDFs, documents and animated GIFs are unchanged. This never alters your original image.</p>
     </details>
     <div class="upload-actions">
-     <p class="help">Use <strong>Save event</strong> below to save changes and upload your selected file together.</p>
+     <p class="help" id="futureImageHint">Use <strong>Save event</strong> below to save changes and upload your selected file together.</p>
      <button type="submit" id="uploadButton" class="btn" hidden disabled>Upload file only</button>
     </div>
     <p id="uploadStatus" class="status" role="status" aria-live="polite"></p>
@@ -801,7 +803,7 @@ function updateRefreshCountdown(){
 }
 updateRefreshCountdown();
 setInterval(updateRefreshCountdown,1000);
-var state={events:[],date:new Date(),mode:'month',busy:false,id:'',revision:'',scope:'occurrence',active:null,changed:false,dirty:false,attachments:[],headerImageId:'',draftImageUrl:'',imageFocus:'50,50',uploadConfigured:false,expandedDays:new Set()};
+var state={events:[],date:new Date(),mode:'month',busy:false,id:'',revision:'',scope:'occurrence',active:null,changed:false,dirty:false,baselineValues:'',baselineHeader:'',attachments:[],headerImageId:'',draftImageUrl:'',imageFocus:'50,50',uploadConfigured:false,expandedDays:new Set()};
 function key(d){return d.toISOString().slice(0,10)}
 function fromDate(s){return new Date(s+'T12:00:00Z')}
 function add(s,n){var d=fromDate(s);d.setUTCDate(d.getUTCDate()+n);return key(d)}
@@ -902,7 +904,7 @@ function call(fn){var args=Array.prototype.slice.call(arguments,1);return new Pr
  // A missing callback must not leave the editor controls disabled indefinitely.
  // A timed-out write may still succeed; inspect the source before retrying.
  var settled=false;
- var delay=/^(editorSaveEvent|editorUploadFile|editorDeleteEvent|editorSaveMonthlyPoster|editorDeleteMonthlyPoster)$/.test(fn)?120000:45000;
+ var delay=/^(editorSaveEvent|editorUploadFile|editorUploadFutureHeader|editorDeleteEvent|editorSaveMonthlyPoster|editorDeleteMonthlyPoster)$/.test(fn)?120000:45000;
  var timer=setTimeout(function(){
   if(settled)return;settled=true;
   reject(new Error(fn+' did not respond in time. The operation may still have completed; inspect Google Calendar/Drive and reload before retrying.'));
@@ -1034,6 +1036,10 @@ function updateUploadUI(){
  }
  $('uploadButton').hidden=!file||!state.id;
  $('uploadButton').disabled=state.busy||!linked||!state.uploadConfigured||!state.id||!file||state.dirty;
+ const future=state.active?.isRecurring&&state.scope==='following';
+ $('futureImageHint').textContent=future
+  ? 'For a future-only picture, choose Use as event header, then Save and Upload. The artwork will change from the selected occurrence date; existing dates, cancellations and the repeating schedule stay untouched. Changes to event details must be saved separately.'
+  : 'Use Save event below to save changes and upload your selected file together.';
 }
 function resetDraftImage(){
  if(state.draftImageUrl)URL.revokeObjectURL(state.draftImageUrl);
@@ -1310,6 +1316,14 @@ function values(){var v={};fields.forEach(function(id){v[id]=$(id).value});v.all
   days:Array.from(document.querySelectorAll('[name=repeatDay]:checked')).map(function(el){return el.value}),
   ends:$('repeatEnds').value,count:Number($('repeatCount').value),until:$('repeatUntil').value};
  return v}
+// Exclude new-image selection and crop, but not ordinary event changes.
+function futureEventValues(){
+ const v=values();
+ return JSON.stringify({title:v.title,category:v.category,repeat:v.repeat,
+  startDate:v.startDate,endDate:v.endDate,startTime:v.startTime,endTime:v.endTime,
+  allDay:v.allDay,location:v.location,visibility:v.visibility,
+  featured:v.featured,description:v.description,customRepeat:v.customRepeat});
+}
 function preview(){
  var v=values(),name=v.title.trim()||'Your event title';
  var when=v.startDate?pretty(v.startDate,{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}):'Choose date';
@@ -1407,7 +1421,7 @@ function put(e){
  $('repeatHint').textContent=e.repeat==='keep'?'Complex recurrence preserved unless deliberately changed.':'Weekly and monthly patterns supported.';
  $('categoryHint').textContent=e.categorySource==='suggested'?'Suggested from title; choose a category to save it.':'Category stored on event.';
  
- adjustAllDay();preview();pending(false);state.dirty=false;showEditor('Edit event');status(linked?'Loaded from calendar — not yet changed.':'Read-only demo — no changes will be saved.');
+ adjustAllDay();preview();pending(false);state.dirty=false;state.baselineValues=futureEventValues();state.baselineHeader=state.headerImageId;showEditor('Edit event');status(linked?'Loaded from calendar — not yet changed.':'Read-only demo — no changes will be saved.');
 }
 async function openEvent(id,scope){
  if(state.busy)return;pending(true);status('Opening event…');
@@ -1463,17 +1477,53 @@ async function save(ev){
  const recurring=!!(state.active&&state.active.isRecurring);
  const wholeSeries=recurring&&state.scope==='series';
  const futureSeries=recurring&&state.scope==='following';
- const scopeText=wholeSeries?'all occurrences in the series, including past events'
+ const futureArtwork=!!(futureSeries&&file);
+ if(futureArtwork){
+  if(!imageSupported(file)||$('imageRole').value!=='header'){
+   status('For a future-only upload, choose an image and Use as event header.',true);return;
+  }
+  if(state.baselineValues!==futureEventValues()||state.headerImageId!==state.baselineHeader){
+   status('Future-only artwork cannot be combined with changes to the event details. Reload the occurrence, choose the new header picture and Save and Upload. The existing recurrence will be preserved.',true);return;
+  }
+ }
+ const scopeText=futureArtwork?'the event header from the selected occurrence date, without changing the repeating schedule'
+  :wholeSeries?'all occurrences in the series, including past events'
   :futureSeries?'this occurrence and future events (the series will be split)'
   :recurring?'this occurrence only':'this event';
  if(file||wholeSeries||futureSeries){
-  const title=file?'Save event and upload file?'
+  const title=futureArtwork?'Upload image for this and future dates?':file?'Save event and upload file?'
    :wholeSeries?'Change all recurring events?':'Change this and future events?';
-  const message='Save changes to '+scopeText+'.'
-   +(file?' Upload "'+file.name+'" to the parish Drive folder and attach it to '+scopeText+'.':'')
-   +(futureSeries?' Earlier occurrences will remain unchanged.':'');
+  const message=futureArtwork
+   ? 'Upload "'+file.name+'" as the event header from the selected date onward. The recurring schedule, past pictures and event details will not be changed.'
+   : 'Save changes to '+scopeText+'.'
+     +(file?' Upload "'+file.name+'" to the parish Drive folder and attach it to '+scopeText+'.':'')
+     +(futureSeries?' Earlier occurrences will remain unchanged.':'');
   const approved=await askAction({title,message,confirmText:file?'Save and upload':'Save changes'});
   if(!approved)return;
+ }
+ if(futureArtwork){
+  pending(true);status('Preparing future event header…');
+  try{
+   await optimiseUpload();
+   if($('uploadAttachment').files[0]?.size>8*1024*1024)
+    throw new Error('Selected image exceeds 8 MB, even after optimisation.');
+   $('uploadEventId').value=state.id;
+   $('uploadEditScope').value='following';
+   $('uploadEventRevision').value=state.revision;
+   $('uploadImageFocus').value=state.imageFocus;
+   status('Uploading the new image without changing the recurrence…');
+   const result=await call('editorUploadFutureHeader',$('uploadForm'));
+   if(!result?.uploaded||!result.effectiveFrom)throw new Error('The future image was not confirmed as saved. Check Drive before retrying.');
+   var warning='';
+   try{await range()}catch(error){warning=' The calendar list could not refresh.'}
+   resetDraftImage();$('editorDialog').close();
+   status('New event header saved from '+result.effectiveFrom+'.'+warning+' Website artwork updates after the next sync.',!!warning);
+   if(!warning)notify('New event header saved from '+result.effectiveFrom+'.','success');
+  }catch(error){
+   const message=error.message||String(error);
+   $('uploadStatus').textContent=message;status(message,true);
+  }finally{pending(false)}
+  return;
  }
  var saved=null,uploaded=false;
  pending(true);status('Saving event to Google Calendar…');
