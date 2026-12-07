@@ -1034,14 +1034,17 @@ function updateUploadUI(){
   $('uploadSelectedName').textContent=file.name;
   $('uploadSelectedMeta').textContent=(file.size<1024*1024?Math.max(1,Math.round(file.size/1024))+' KB':(file.size/1024/1024).toFixed(1)+' MB')+' · '+(file.type.split('/').pop()||'File').toUpperCase();
  }
- $('save').textContent=file?'Save and upload':'Save event';
- $('uploadButton').hidden=!file||!state.id;
- $('uploadButton').disabled=state.busy||!linked||!state.uploadConfigured||!state.id||!file||state.dirty;
  const future=state.active?.isRecurring&&state.scope==='following';
+ const selectedOldPicture=future&&state.headerImageId!==state.baselineHeader;
+ $('save').textContent=file?'Save and upload':selectedOldPicture?'Save picture change':'Save event';
+ // The Upload file only button attaches a file to a single occurrence; do not
+ // offer it for future-only changes that require the date-effective pathway.
+ $('uploadButton').hidden=!file||!state.id||future;
+ $('uploadButton').disabled=state.busy||!linked||!state.uploadConfigured||!state.id||!file||state.dirty||future;
  const chosenDate=future&&state.active?.startDate
   ?pretty(state.active.startDate,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'the selected date';
  $('futureImageHint').textContent=future
-  ? 'To use a new picture from '+chosenDate+', choose Main event picture and Save and upload. Leave the other details unchanged.'
+  ? 'To change the picture from '+chosenDate+', upload a new one or choose an attached picture above. Earlier dates stay unchanged. Do not change other event details.'
   : 'Use Save and upload to add the file.';
 }
 function resetDraftImage(){
@@ -1165,7 +1168,7 @@ function attachmentList(items){
    radio.addEventListener('change',function(){
     if(!radio.checked)return;
     state.headerImageId=item.fileId;state.imageFocus='50,50';state.dirty=true;
-    attachmentList(state.attachments);preview();
+    attachmentList(state.attachments);preview();updateUploadUI();
    });
    actions.append(label);
   }
@@ -1186,7 +1189,7 @@ function attachmentList(items){
   radio.value='none';radio.checked=state.headerImageId==='none';
   radio.addEventListener('change',function(){
    if(!radio.checked)return;
-   state.headerImageId='none';state.dirty=true;attachmentList(state.attachments);preview();
+   state.headerImageId='none';state.dirty=true;attachmentList(state.attachments);preview();updateUploadUI();
   });
   label.append(radio,create('span','','Use a category label instead of a main picture'));
   box.append(label);
@@ -1480,13 +1483,24 @@ async function save(ev){
  const recurring=!!(state.active&&state.active.isRecurring);
  const wholeSeries=recurring&&state.scope==='series';
  const futureSeries=recurring&&state.scope==='following';
- const futureArtwork=!!(futureSeries&&file);
+ const previousPictureChanged=state.headerImageId!==state.baselineHeader;
+ const futureArtwork=!!(futureSeries&&(file||previousPictureChanged));
+ if(futureSeries&&!futureArtwork&&state.baselineValues===futureEventValues()){
+  status('No changes to save. To change the picture, choose an attached picture or upload a new one.',true);return;
+ }
  if(futureArtwork){
-  if(!imageSupported(file)||$('imageRole').value!=='header'){
-   status('Choose a picture and select Main event picture.',true);return;
+  if(file&&(!imageSupported(file)||$('imageRole').value!=='header')){
+   status('Choose an image and set it as Main event picture.',true);return;
   }
-  if(state.baselineValues!==futureEventValues()||state.headerImageId!==state.baselineHeader){
-   status('Change the picture only. Reload the event, choose a new main picture, then save. To change other details from this date, use Google Calendar.',true);return;
+  if(file&&previousPictureChanged){
+   status('Choose either a new upload or an attached picture, not both. Reload the event if needed.',true);return;
+  }
+  if(!file&&state.headerImageId!=='none'&&!state.attachments.some(a=>
+       a.fileId===state.headerImageId&&imageSupported({name:a.title,type:a.mimeType}))){
+   status('This picture is not attached to the event. Reload and choose another.',true);return;
+  }
+  if(state.baselineValues!==futureEventValues()){
+   status('Change the picture only. Reload the event and choose the new picture without editing other details. Use Google Calendar for future event detail changes.',true);return;
   }
  }
  const scopeText=futureArtwork?'the main picture from this date'
@@ -1497,26 +1511,36 @@ async function save(ev){
   const title=futureArtwork?'Use this picture from this date?':file?'Save event and upload picture?'
    :wholeSeries?'Change all dates?':'Change dates from here onwards?';
   const message=futureArtwork
-   ? 'Show "'+file.name+'" from '+(state.active?.startDate?pretty(state.active.startDate,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'the selected date')+'. Earlier dates keep their picture. Event dates will not change.'
+   ? (file?'Upload "'+file.name+'"':state.headerImageId==='none'?'Show the event category instead of a picture':'Use the selected picture')
+     +' from '+(state.active?.startDate?pretty(state.active.startDate,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'the selected date')+'. Earlier dates keep their picture. Event dates will not change.'
    : 'Save changes to '+scopeText+'.'
      +(file?' Upload "'+file.name+'" as well.':'')
      +(futureSeries?' Earlier dates stay unchanged.':'');
-  const approved=await askAction({title,message,confirmText:file?'Save and upload':'Save changes'});
+  const approved=await askAction({title,message,confirmText:file?'Save and upload':futureArtwork?'Save picture change':'Save changes'});
   if(!approved)return;
  }
  if(futureArtwork){
-  pending(true);status('Preparing picture…');
+  pending(true);status(file?'Preparing picture…':'Saving picture choice…');
   try{
-   await optimiseUpload();
-   if($('uploadAttachment').files[0]?.size>8*1024*1024)
-    throw new Error('Selected image exceeds 8 MB, even after optimisation.');
-   $('uploadEventId').value=state.id;
-   $('uploadEditScope').value='following';
-   $('uploadEventRevision').value=state.revision;
-   $('uploadImageFocus').value=state.imageFocus;
-   status('Uploading picture. Event dates will not change…');
-   const result=await call('editorUploadFutureHeader',$('uploadForm'));
-   if(!result?.uploaded||!result.effectiveFrom)throw new Error('Save not confirmed. Check Google Calendar and Drive before trying again.');
+   let result;
+   if(file){
+    await optimiseUpload();
+    if($('uploadAttachment').files[0]?.size>8*1024*1024)
+     throw new Error('Selected image exceeds 8 MB, even after optimisation.');
+    $('uploadEventId').value=state.id;
+    $('uploadEditScope').value='following';
+    $('uploadEventRevision').value=state.revision;
+    $('uploadImageFocus').value=state.imageFocus;
+    status('Uploading picture. Event dates will not change…');
+    result=await call('editorUploadFutureHeader',$('uploadForm'));
+   }else{
+    result=await call('editorSetFutureHeader',{
+     eventId:state.id,editScope:'following',eventRevision:state.revision,
+     headerImageId:state.headerImageId,imageFocus:state.imageFocus,
+    });
+   }
+   if(!(result?.uploaded||result?.saved)||!result.effectiveFrom)
+    throw new Error('Save not confirmed. Check Google Calendar and Drive before trying again.');
    var warning='';
    try{await range()}catch(error){warning=' The calendar list could not refresh.'}
    resetDraftImage();$('editorDialog').close();
