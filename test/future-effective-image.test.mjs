@@ -35,7 +35,10 @@ function fixture() {
           writes.push({changes,id,options});
           assert.equal(id,master.id,'only master metadata may change');
           assert.equal(changes.recurrence,undefined,'RRULE/EXDATE must not be touched');
-          if(changes.attachments)master.attachments=changes.attachments;
+          if(changes.attachments)master.attachments=changes.attachments.map(a=>({
+            ...a,fileId:a.fileId ||
+              (a.fileUrl?.match(/\/d\/([A-Za-z0-9_-]+)\/view/)||[])[1] || '',
+          }));
           master.extendedProperties.shared=changes.extendedProperties.shared;
           return {id,etag:'new-master-etag'};
         },
