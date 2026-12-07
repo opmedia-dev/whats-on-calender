@@ -503,9 +503,13 @@ try {
     await savePage.locator('.event-pill').first().click();
     await savePage.locator('#scopeBox').waitFor({state:'visible'});
     await savePage.locator('input[name=scope][value='+scope+']').check();
-    await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
-    await savePage.locator('#appConfirmYes').click();
-    await savePage.locator('#appConfirmDialog').waitFor({state:'hidden'});
+    // With no unsaved edits, changing scope reloads directly without a
+    // confirmation. Wait for the new event scope before attaching a file.
+    await savePage.waitForFunction(scope=>
+      document.querySelector('input[name=scope][value='+scope+']')?.checked &&
+      !document.getElementById('repeat').disabled &&
+      document.getElementById('status')?.textContent.includes('Loaded from calendar'),
+      scope);
     await savePage.locator('#uploadAttachment').setInputFiles({
       name:'weekly-poster.png',mimeType:'image/png',buffer:tinyPng,
     });
