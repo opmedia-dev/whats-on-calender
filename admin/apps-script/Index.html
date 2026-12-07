@@ -907,7 +907,7 @@ function call(fn){var args=Array.prototype.slice.call(arguments,1);return new Pr
  var delay=/^(editorSaveEvent|editorUploadFile|editorUploadFutureHeader|editorDeleteEvent|editorSaveMonthlyPoster|editorDeleteMonthlyPoster)$/.test(fn)?120000:45000;
  var timer=setTimeout(function(){
   if(settled)return;settled=true;
-  reject(new Error(fn+' did not respond in time. The operation may still have completed; inspect Google Calendar/Drive and reload before retrying.'));
+  reject(new Error(Google has not responded. Your change may still have saved. Check the event in Google Calendar and any new file in Drive before trying again.'));
  },delay);
  function finish(callback,value){if(settled)return;settled=true;clearTimeout(timer);callback(value)}
  try{
@@ -1014,7 +1014,7 @@ async function prepareImageUpload(input,optimise){
   const name=source.name.replace(/\.[^.]+$/,'')+'.webp';
   replaceUploadFile(input,new File([output],name,{type:'image/webp',lastModified:Date.now()}));
   const kb=n=>Math.max(1,Math.round(n/1024))+' KB';
-  $('uploadStatus').textContent='Prepared '+kb(source.size)+' → '+kb(output.size)+' as WebP.';
+  $('uploadStatus').textContent='Picture prepared for upload: '+kb(source.size)+' reduced to '+kb(output.size)+' (WebP).';
  }catch(error){
   if(mustConvert)throw new Error('This browser cannot convert '+source.name+'. Please export it as JPEG, PNG or WebP and try again.');
   if(source.type!==mime)replaceUploadFile(input,new File([source],source.name,{type:mime,lastModified:source.lastModified}));
@@ -1034,12 +1034,15 @@ function updateUploadUI(){
   $('uploadSelectedName').textContent=file.name;
   $('uploadSelectedMeta').textContent=(file.size<1024*1024?Math.max(1,Math.round(file.size/1024))+' KB':(file.size/1024/1024).toFixed(1)+' MB')+' · '+(file.type.split('/').pop()||'File').toUpperCase();
  }
+ $('save').textContent=file?'Save and upload':'Save event';
  $('uploadButton').hidden=!file||!state.id;
  $('uploadButton').disabled=state.busy||!linked||!state.uploadConfigured||!state.id||!file||state.dirty;
  const future=state.active?.isRecurring&&state.scope==='following';
+ const chosenDate=future&&state.active?.startDate
+  ?pretty(state.active.startDate,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'the selected date';
  $('futureImageHint').textContent=future
-  ? 'For a future-only picture, choose Use as event header, then Save and Upload. The artwork will change from the selected occurrence date; existing dates, cancellations and the repeating schedule stay untouched. Changes to event details must be saved separately.'
-  : 'Use Save event below to save changes and upload your selected file together.';
+  ? 'To change the main picture from '+chosenDate+', choose Main picture on event cards and Save and upload. Earlier dates keep their picture. Leave the event details unchanged; edit those separately in Google Calendar if needed.'
+  : 'Save the event to upload your chosen file.';
 }
 function resetDraftImage(){
  if(state.draftImageUrl)URL.revokeObjectURL(state.draftImageUrl);
@@ -1050,7 +1053,7 @@ function resetDraftImage(){
  $('uploadEditScope').value=state.scope||'occurrence';
  $('imageRole').value='header';
  $('uploadStatus').textContent=linked&&!state.uploadConfigured
-  ? 'Image uploads are unavailable until EDITOR_UPLOAD_FOLDER_ID is configured and deployed.' : '';
+  ? 'Picture uploads have not been set up. Ask the parish website administrator.' : '';
  updateUploadUI();
 }
 // Reduce bytes sent through Apps Script while preserving the original local file.
@@ -1185,36 +1188,36 @@ function attachmentList(items){
    if(!radio.checked)return;
    state.headerImageId='none';state.dirty=true;attachmentList(state.attachments);preview();
   });
-  label.append(radio,create('span','','No header image (use category placeholder)'));
+  label.append(radio,create('span','','Use a category label instead of a main picture'));
   box.append(label);
  }
  $('headerImageHint').textContent=selected
-  ? 'Header chosen for event cards. Use Position header image below to adjust the crop.'
-  : (images.length?'A category placeholder will appear on cards. Attached pictures stay in the gallery.':'Add an image to show a picture on event cards.');
+  ? 'This is the main picture for event cards. You can change its crop below.'
+  : (images.length?'Event cards will show the category label. Your attached pictures will stay in the gallery.':'Add a picture to show it on event cards.');
  refreshImagePreview();
 }
 async function removeAttachment(item,displayName){
  if(!linked||!state.id||state.busy)return;
  if(state.dirty||$('uploadAttachment').files.length){
-  status('Save or reset other event changes and clear the selected upload before removing an attachment.',true);return;
+  status('Save or discard your other changes and clear the new file before removing an attachment.',true);return;
  }
  if(state.scope==='following'){
-  status('To remove from this and future occurrences only, first save the separate future series, then remove the file from that series.',true);return;
+  status('To remove a file from this date onwards, make the change in Google Calendar first. The editor cannot remove files from only some dates of an existing series.',true);return;
  }
  const label=displayName||item.title||'attachment';
  const scope=state.active?.isRecurring
-  ? state.scope==='series'?'the entire repeating series':'this occurrence only'
+  ? state.scope==='series'?'the entire repeating series':'only this date'
   : 'this event';
  const ok=await askAction({title:'Remove '+label+'?',
-  message:'Detach this file from '+scope+'. It will disappear from the public event after the next sync. The original stays in Google Drive.',
+  message:'Remove this file from '+scope+'? The website will stop showing it after its next update. The file will stay in Google Drive.',
   confirmText:'Remove attachment',danger:true});
  if(!ok)return;
- pending(true);status('Removing attachment from Google Calendar…');
+ pending(true);status('Removing the file from this event…');
  try{
   await call('editorRemoveAttachment',state.id,state.scope,state.revision,item.fileId||item.fileUrl);
   const refreshed=await call('editorGetEvent',state.active?.selectedId||state.id,state.scope);
   put(refreshed);
-  status('Attachment removed from the event. Original file retained in Google Drive.');
+  status('File removed from the event. The original is still in Google Drive.');
   notify('Attachment removed; original file retained in Google Drive.','success');
  }catch(err){status(err.message||String(err),true)}
  finally{pending(false)}
@@ -1301,11 +1304,11 @@ function newEntry(date){
  $('startDate').value=$('endDate').value=date||today();$('startTime').value='10:00';$('endTime').value='11:00';
  $('scopeBox').hidden=true;$('repeat').disabled=false;$('visibility').disabled=false;
  $('startDate').disabled=false;$('endDate').disabled=false;$('seriesDateHint').hidden=true;
- $('visibilityHint').textContent='Private events are excluded from the public site after the next sync.';
+ $('visibilityHint').textContent='Private events stay in Google Calendar but will be hidden from the website after its next update.';
  $('repeat').querySelector('[value=keep]').hidden=true;
- $('categoryHint').textContent='Choose an event type; no special calendar tags required.';
+ $('categoryHint').textContent='Choose the category visitors should see.';
  customDefaults();repeatPanel();adjustAllDay();preview();pending(false);
- status(linked?'New event — not saved.':'Demonstration only — Save and Delete are disabled.');
+ status(linked?'New event. Nothing has been saved yet.':'Preview mode. Saving and deleting are disabled.');
  showEditor('New event');
 }
 function adjustAllDay(){var off=$('allDay').checked;$('timeFields').hidden=off;$('startTime').disabled=off;$('endTime').disabled=off}
@@ -1421,7 +1424,7 @@ function put(e){
  $('repeatHint').textContent=e.repeat==='keep'?'Complex recurrence preserved unless deliberately changed.':'Weekly and monthly patterns supported.';
  $('categoryHint').textContent=e.categorySource==='suggested'?'Suggested from title; choose a category to save it.':'Category stored on event.';
  
- adjustAllDay();preview();pending(false);state.dirty=false;state.baselineValues=futureEventValues();state.baselineHeader=state.headerImageId;showEditor('Edit event');status(linked?'Loaded from calendar — not yet changed.':'Read-only demo — no changes will be saved.');
+ adjustAllDay();preview();pending(false);state.dirty=false;state.baselineValues=futureEventValues();state.baselineHeader=state.headerImageId;showEditor('Edit event');status(linked?'Loaded from calendar. No changes saved yet.':'Preview mode. Changes cannot be saved.');
 }
 async function openEvent(id,scope){
  if(state.busy)return;pending(true);status('Opening event…');
@@ -1468,7 +1471,7 @@ async function save(ev){
  if(!validateEditor())return;
  var v=values(),file=$('uploadAttachment').files[0];
  if(file&&!state.uploadConfigured){
-  var problem='Cannot save the selected file: the parish Drive upload folder is not configured. Set EDITOR_UPLOAD_FOLDER_ID in Code.gs, then deploy a new version.';
+  var problem='The image upload folder has not been set up. Ask the website administrator before trying again.';
   status(problem,true);$('uploadStatus').textContent=problem;return;
  }
  // One confirmation for the entire transaction. Showing two dialogs back-to-
@@ -1480,21 +1483,21 @@ async function save(ev){
  const futureArtwork=!!(futureSeries&&file);
  if(futureArtwork){
   if(!imageSupported(file)||$('imageRole').value!=='header'){
-   status('For a future-only upload, choose an image and Use as event header.',true);return;
+   status('To change the picture from this date onwards, choose a picture and set it as the main picture on event cards.',true);return;
   }
   if(state.baselineValues!==futureEventValues()||state.headerImageId!==state.baselineHeader){
-   status('Future-only artwork cannot be combined with changes to the event details. Reload the occurrence, choose the new header picture and Save and Upload. The existing recurrence will be preserved.',true);return;
+   status('To change the picture from this date onwards, leave the event details unchanged. Reload this event, choose only the new main picture and save. For changes to dates, times or descriptions, use Google Calendar.',true);return;
   }
  }
- const scopeText=futureArtwork?'the event header from the selected occurrence date, without changing the repeating schedule'
-  :wholeSeries?'all occurrences in the series, including past events'
-  :futureSeries?'this occurrence and future events (the series will be split)'
+ const scopeText=futureArtwork?'the main picture from your chosen date, keeping the repeat schedule'
+  :wholeSeries?'every date in the series, including earlier ones'
+  :futureSeries?'this and later dates (the repeat schedule will be split)'
   :recurring?'this occurrence only':'this event';
  if(file||wholeSeries||futureSeries){
-  const title=futureArtwork?'Upload image for this and future dates?':file?'Save event and upload file?'
-   :wholeSeries?'Change all recurring events?':'Change this and future events?';
+  const title=futureArtwork?'Change the picture from this date?':file?'Save event and upload picture?'
+   :wholeSeries?'Change every date in this series?':'Change this and later dates?';
   const message=futureArtwork
-   ? 'Upload "'+file.name+'" as the event header from the selected date onward. The recurring schedule, past pictures and event details will not be changed.'
+   ? 'Use "'+file.name+'" as the main picture from '+(state.active?.startDate?pretty(state.active.startDate,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'}):'your chosen date')+' onwards. Earlier dates keep their existing picture. The event schedule and details will stay the same.'
    : 'Save changes to '+scopeText+'.'
      +(file?' Upload "'+file.name+'" to the parish Drive folder and attach it to '+scopeText+'.':'')
      +(futureSeries?' Earlier occurrences will remain unchanged.':'');
@@ -1502,7 +1505,7 @@ async function save(ev){
   if(!approved)return;
  }
  if(futureArtwork){
-  pending(true);status('Preparing future event header…');
+  pending(true);status('Preparing the new main picture…');
   try{
    await optimiseUpload();
    if($('uploadAttachment').files[0]?.size>8*1024*1024)
@@ -1511,14 +1514,14 @@ async function save(ev){
    $('uploadEditScope').value='following';
    $('uploadEventRevision').value=state.revision;
    $('uploadImageFocus').value=state.imageFocus;
-   status('Uploading the new image without changing the recurrence…');
+   status('Uploading the new picture. The event dates will stay the same…');
    const result=await call('editorUploadFutureHeader',$('uploadForm'));
-   if(!result?.uploaded||!result.effectiveFrom)throw new Error('The future image was not confirmed as saved. Check Drive before retrying.');
+   if(!result?.uploaded||!result.effectiveFrom)throw new Error('Google did not confirm the picture was saved. Check the event and Drive before trying again.');
    var warning='';
    try{await range()}catch(error){warning=' The calendar list could not refresh.'}
    resetDraftImage();$('editorDialog').close();
-   status('New event header saved from '+result.effectiveFrom+'.'+warning+' Website artwork updates after the next sync.',!!warning);
-   if(!warning)notify('New event header saved from '+result.effectiveFrom+'.','success');
+   status('Main picture saved from '+pretty(result.effectiveFrom,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})+'.'+warning+' The website will update after its next refresh.',!!warning);
+   if(!warning)notify('New main picture saved from '+pretty(result.effectiveFrom,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})+'.','success');
   }catch(error){
    const message=error.message||String(error);
    $('uploadStatus').textContent=message;status(message,true);
@@ -1526,33 +1529,33 @@ async function save(ev){
   return;
  }
  var saved=null,uploaded=false;
- pending(true);status('Saving event to Google Calendar…');
+ pending(true);status('Saving the event…');
  try{
   if(file){
-   status('Preparing image for upload…');
+   status('Preparing the picture…');
    await optimiseUpload();
    if($('uploadAttachment').files[0]?.size>8*1024*1024)
     throw new Error('Selected file exceeds 8 MB, even after optimisation.');
   }
   saved=await call('editorSaveEvent',v);
-  if(!saved||!saved.id)throw new Error('Calendar did not return a saved event ID. Check Calendar before retrying.');
+  if(!saved||!saved.id)throw new Error('Google Calendar did not confirm the save. Check the event before trying again.');
   state.id=saved.id;state.scope=saved.scope||state.scope;state.revision=saved.revision||state.revision;
   state.dirty=false;state.changed=false;
   if(file){
    $('uploadEventId').value=state.id;$('uploadEditScope').value=state.scope;
-   $('uploadStatus').textContent='Calendar saved; uploading file to Google Drive…';
-   status('Event saved. Uploading file…');
+   $('uploadStatus').textContent='Event saved. Uploading the file…';
+   status('Event saved. Uploading the file…');
    await call('editorUploadFile',$('uploadForm'));
    uploaded=true;
-   status('File uploaded. Refreshing calendar…');
+   status('File uploaded. Updating the calendar view…');
   }
   var refreshWarning='';
-  try{await range()}catch(err){refreshWarning=' Calendar refresh failed; use Refresh to reload.'}
+  try{await range()}catch(err){refreshWarning=' The calendar list could not refresh. Use Reload events to try again.'}
   resetDraftImage();$('editorDialog').close();
-  status('Event '+(uploaded?'and file ':'')+'saved.'+refreshWarning+' Public embeds update on their next sync.',!!refreshWarning);
+  status('Event '+(uploaded?'and file ':'')+'saved.'+refreshWarning+' The website will show the change after its next update.',!!refreshWarning);
  }catch(err){
   var msg=err&&err.message||String(err);
-  if(saved&&file&&!uploaded)msg='Event details saved but file upload failed: '+msg+' The file is still selected. Check Drive before retrying Upload attachment.';
+  if(saved&&file&&!uploaded)msg='The event was saved, but the file could not be uploaded: '+msg+' The file is still selected. Check Google Drive before trying again.';
   $('uploadStatus').textContent=msg;
   status(msg,true);
  }finally{pending(false)}
@@ -1560,7 +1563,7 @@ async function save(ev){
 async function remove(){
  if(!linked||!state.id)return;
  var target=state.active&&state.active.isRecurring?(state.scope==='series'?'entire series':state.scope==='following'?'this event and every future occurrence':'one occurrence'):'event';
- if(!await askAction({title:'Delete '+target+'?',message:'Permanently delete '+target+' from Google Calendar? This cannot be undone.',confirmText:'Delete',danger:true}))return;
+ if(!await askAction({title:'Delete '+target+'?',message:'Delete '+target+' from Google Calendar? This cannot be undone.',confirmText:'Delete',danger:true}))return;
  pending(true);status('Deleting…');
  try{await call('editorDeleteEvent',state.id,state.scope,state.revision);await range();state.dirty=false;resetDraftImage();$('editorDialog').close();status('Deleted from calendar.')}
  catch(e){status(e.message||String(e),true);pending(false)}
@@ -1632,14 +1635,14 @@ function monthlyRender(){
    ?'PDF selected: '+file.name:old?.name||'Your monthly poster';
  }
  $('monthlyPreviewHint').textContent=file?.type==='application/pdf'
-  ?'The first page of this PDF will become the card image after the next website update.'
-  :'The preview uses the same poster proportions and information band as the live banner.';
+  ?'The website will use the first page of your PDF as its preview image.'
+  :'The poster will appear in this layout on the website banner.';
 }
 async function monthlyLoad(){
  const month=$('monthlyMonth').value,request=++monthlyState.request;
  monthlyRelease();$('monthlyFile').value='';$('monthlyRevision').value='';
  monthlyState.record=null;monthlyState.busy=!!linked;
- monthlyStatus(linked?'Looking for a saved poster…':'Read-only demonstration. Select an image to preview it.');
+ monthlyStatus(linked?'Checking for an existing poster…':'Preview mode. Choose a picture to see how it will look.');
  monthlyRender();
  if(!linked)return;
  try{
@@ -1647,8 +1650,8 @@ async function monthlyLoad(){
   if(request!==monthlyState.request)return;
   monthlyState.record=record;$('monthlyRevision').value=record.revision||'';
   monthlyStatus(record.file
-   ?'Poster saved for '+monthlyLabel(month)+'. Choose a file to replace it.'
-   :'No poster saved for '+monthlyLabel(month)+'. Choose an image or PDF.');
+   ?'A poster is already saved for '+monthlyLabel(month)+'. Choose a new file to replace it.'
+   :'No poster for '+monthlyLabel(month)+' yet. Choose a picture or PDF.');
  }catch(error){
   if(request!==monthlyState.request)return;
   monthlyStatus(error.message||String(error),true);
@@ -1688,16 +1691,16 @@ $('monthlyFile').addEventListener('change',function(){
  monthlyRelease();
  const file=this.files[0];
  if(file&&!(imageSupported(file)||file.type==='application/pdf')){
-  this.value='';monthlyStatus('Choose a supported image or PDF file. SVG is not supported.',true);monthlyRender();return;
+  this.value='';monthlyStatus('Choose a JPG, PNG, WebP or another supported picture, or a PDF. SVG files cannot be uploaded.',true);monthlyRender();return;
  }
  // Allow oversized images to be reduced before upload. Final size is checked
  // after conversion; PDFs must already fit the 8 MB limit.
  if(file?.type==='application/pdf'&&file.size>8*1024*1024){
-  this.value='';monthlyStatus('Choose a PDF smaller than 8 MB.',true);monthlyRender();return;
+  this.value='';monthlyStatus('This PDF is too large. Choose one under 8 MB.',true);monthlyRender();return;
  }
  if(file&&imageSupported(file))monthlyState.previewUrl=URL.createObjectURL(file);
- monthlyStatus(file?'Ready to save '+monthlyLabel($('monthlyMonth').value)+'.':
-  monthlyState.record?.exists?'The saved poster is unchanged.':'Choose a file to publish.');
+ monthlyStatus(file?'Ready to save the poster for '+monthlyLabel($('monthlyMonth').value)+'.':
+  monthlyState.record?.exists?'The saved poster is unchanged.':'Choose a picture or PDF to publish.');
  monthlyRender();
 });
 $('monthlyPreviewImage').addEventListener('error',function(){
@@ -1708,8 +1711,8 @@ $('monthlyForm').addEventListener('submit',async function(event){
  event.preventDefault();
  if(!linked||monthlyState.busy||!state.uploadConfigured)return;
  const file=$('monthlyFile').files[0];
- if(!file){monthlyStatus('Choose an image or PDF before saving.',true);return;}
- monthlyState.busy=true;monthlyStatus('Saving the monthly poster…');monthlyRender();
+ if(!file){monthlyStatus('Choose a picture or PDF before saving.',true);return;}
+ monthlyState.busy=true;monthlyStatus('Uploading the poster…');monthlyRender();
  try{
   const form=$('monthlyForm');
   await prepareImageUpload($('monthlyFile'),true);
@@ -1721,12 +1724,12 @@ $('monthlyForm').addEventListener('submit',async function(event){
   const outgoing=new FormData(form);
   const chosen=outgoing.get('attachment');
   if(!outgoing.get('month')||!chosen||!chosen.size){
-   throw new Error('The selected poster could not be included in the upload. Please choose the file again.');
+   throw new Error('The poster file could not be read. Choose it again and retry.');
   }
   // A native form element must be passed as the ONLY RPC argument so Apps
   // Script can convert <input type="file"> into a server-side Blob.
   const saved=await call('editorSaveMonthlyPoster',form);
-  if(!saved?.saved)throw new Error('The poster was not confirmed as saved.');
+  if(!saved?.saved)throw new Error('Google did not confirm the poster was saved. Check this month before trying again.');
   monthlyRelease();$('monthlyFile').value='';
   monthlyState.record=saved;$('monthlyRevision').value=saved.revision||'';
   monthlyStatus('Poster saved for '+monthlyLabel(saved.month)+
@@ -1761,7 +1764,7 @@ $('resetChanges').addEventListener('click',function(){if(state.id){state.dirty=f
 document.querySelectorAll('input[name=scope]').forEach(function(el){el.addEventListener('change',async function(){
  if(!el.checked||!state.id)return;
  if(state.dirty){
-  const ok=await askAction({title:'Change editing scope?',message:'Switching the recurrence scope discards unsaved editor changes.',confirmText:'Discard and switch',danger:true});
+  const ok=await askAction({title:'Change editing scope?',message:'Changing which dates you're editing will discard any unsaved changes.',confirmText:'Discard changes and switch',danger:true});
   if(!ok){
    const original=document.querySelector('input[name=scope][value='+state.scope+']');if(original)original.checked=true;
    return;
@@ -1855,20 +1858,20 @@ document.querySelectorAll('[data-format]').forEach(function(button){
 $('uploadForm').addEventListener('submit',async function(ev){
  ev.preventDefault();
  if(!linked||!state.id||state.busy)return;
- if(!state.uploadConfigured){const message='Upload unavailable: configure EDITOR_UPLOAD_FOLDER_ID then deploy.';$('uploadStatus').textContent=message;status(message,true);return}
+ if(!state.uploadConfigured){const message='Picture uploads are not set up. Ask the website administrator.';$('uploadStatus').textContent=message;status(message,true);return}
  if(state.dirty){const message='Save event changes first, or save and upload the file together.';$('uploadStatus').textContent=message;status(message,true);return}
  var file=$('uploadAttachment').files[0];
  if(!file)return;
- if(!await askAction({title:'Upload attachment?',message:'Upload this file to the parish Drive folder and link it to the event?',confirmText:'Upload file'}))return;
+ if(!await askAction({title:'Upload attachment?',message:'Upload the selected file and attach it to this event?',confirmText:'Upload file'}))return;
  $('uploadEventId').value=state.id;$('uploadEditScope').value=state.scope;
- pending(true);$('uploadStatus').textContent='Uploading to Google Drive and attaching to the event…';
+ pending(true);$('uploadStatus').textContent='Uploading the file and adding it to the event…';
  try{
   await optimiseUpload();
   if($('uploadAttachment').files[0]?.size>8*1024*1024)throw new Error('Selected file exceeds 8 MB, even after optimisation.');
   await call('editorUploadFile',$('uploadForm'));
   $('uploadAttachment').value='';
   var loaded=await call('editorGetEvent',state.id,state.scope);
-  put(loaded);$('uploadStatus').textContent='File uploaded and attached to this event.';notify('File uploaded and attached to this event.','success');
+  put(loaded);$('uploadStatus').textContent='File uploaded and added to the event.';notify('File uploaded and attached to this event.','success');
  }catch(err){$('uploadStatus').textContent=err.message||String(err);status('Attachment upload error: '+(err.message||String(err)),true)}
  finally{pending(false)}
 });
@@ -1883,7 +1886,7 @@ $('uploadAttachment').addEventListener('change',function(){
   state.imageFocus='50,50';state.dirty=true;
  }
  refreshImagePreview();updateUploadUI();
- $('uploadStatus').textContent=file&&!state.uploadConfigured?'Upload unavailable until the parish Drive folder is configured.':'';
+ $('uploadStatus').textContent=file&&!state.uploadConfigured?'Uploads are not yet available. Ask the website administrator.':'';
 });
 $('imageRole').addEventListener('change',function(){
  const file=$('uploadAttachment').files[0];
