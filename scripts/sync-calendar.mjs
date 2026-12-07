@@ -23,6 +23,7 @@ import { processDescription } from './lib/description.mjs';
 import { eventCategory } from './lib/event-category.mjs';
 import { eventFeatured } from './lib/featured.mjs';
 import { eventImageFocus } from './lib/image-focus.mjs';
+import { headerImageTimeline, futureHeaderForDate } from './lib/future-image.mjs';
 import { prepareCalendarOutput } from './lib/output-data.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -118,7 +119,10 @@ events = events.filter(e => !e.recurringEventId ||
 
 // Attachment metadata (cheap) is fetched up front so a replaced poster counts as a change.
 const fileMeta = new Map();
-for (const a of events.flatMap((e) => e.attachments || [])) {
+for (const a of [
+  ...events.flatMap((e) => e.attachments || []),
+  ...[...masters.values()].flatMap((e) => e.attachments || []),
+]) {
   if (!a.fileId || fileMeta.has(a.fileId)) continue;
   const res = await get(DRIVE_API, `/files/${encodeURIComponent(a.fileId)}`,
     { fields: 'id,name,mimeType,md5Checksum,modifiedTime,size', supportsAllDrives: 'true' }, { allowFail: true });
@@ -133,7 +137,7 @@ for (const a of events.flatMap((e) => e.attachments || [])) {
 
 const londonDate = new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
 const codeVersion = crypto.createHash('sha256')
-  .update(['sync-calendar.mjs', 'render-pdf-page.py', 'lib/description.mjs', 'lib/recurrence.mjs', 'lib/featured.mjs', 'lib/image-focus.mjs']
+  .update(['sync-calendar.mjs', 'render-pdf-page.py', 'lib/description.mjs', 'lib/recurrence.mjs', 'lib/featured.mjs', 'lib/image-focus.mjs', 'lib/future-image.mjs']
     .map((f) => fs.readFileSync(path.join(root, 'scripts', f))).join('')).digest('hex').slice(0, 8);
 const fingerprint = crypto.createHash('sha256').update(JSON.stringify([
   londonDate, codeVersion, config,
@@ -246,12 +250,31 @@ const monthlyNotices = {};
 const out = [];
 for (const e of events) {
   const master = e.recurringEventId ? masters.get(e.recurringEventId) : null;
-  const attachments = (await Promise.all((e.attachments || []).map(publishAttachment))).filter(Boolean);
+  // Future artworks live on the master rather than on every exception.
+  // Resolve master media explicitly: expanded Calendar instances do not always
+  // expose all master attachments in their own attachment list.
+  const uniqueMedia = [...new Map([
+    ...(e.attachments || []), ...(master?.attachments || []),
+  ].map(a => [a.fileId || a.fileUrl,a])).values()];
+  const attachments = (await Promise.all(uniqueMedia.map(publishAttachment))).filter(Boolean);
+  const eventDate = e.start.date ||
+    new Intl.DateTimeFormat('en-CA', {timeZone,year:'numeric',month:'2-digit',day:'2-digit'})
+      .format(new Date(e.start.dateTime));
+  let timeline = [];
+  try { timeline = headerImageTimeline(master?.extendedProperties?.shared?.woHeaderTimeline); }
+  catch(error){ warn('Future artwork history for '+(master?.summary||e.summary)+' is invalid: '+error.message); }
+  const futureEntry = futureHeaderForDate(timeline,eventDate);
+  const futureIds = new Set(timeline.map(x=>x.id));
   // Explicit editor selection takes priority; legacy events keep the existing
   // first-image (then first-PDF) fallback, independent of featuring.
   const headerFileId = e.extendedProperties?.shared?.woHeaderImageId ||
     master?.extendedProperties?.shared?.woHeaderImageId || '';
-  const imageCandidates = attachments.filter((a) => IMAGE_TYPES.test(a.mimeType) && a.local);
+  const imageCandidates = attachments.filter((a) =>
+    IMAGE_TYPES.test(a.mimeType) && a.local && !futureIds.has(a.fileId));
+  const occurrenceChoice = e.extendedProperties?.shared?.woHeaderImageId || '';
+  const futureSource = futureEntry ? attachments.find(a =>
+    a.fileId === futureEntry.id && IMAGE_TYPES.test(a.mimeType) && a.local) : null;
+  if(futureEntry && !futureSource) warn('Future image unavailable for '+(e.summary||e.id)+' from '+futureEntry.from);
   const monthlyMarker = e.extendedProperties?.shared?.woMonthlyNotice === 'true';
   const monthlyMedia = attachments.filter((a) =>
     a.local && (IMAGE_TYPES.test(a.mimeType) || a.mimeType === 'application/pdf'));
@@ -259,7 +282,9 @@ for (const e of events) {
   // attached image/PDF takes precedence without removing the old Drive file.
   const imageSource = monthlyMarker
     ? monthlyMedia.at(-1) || null
-    : headerFileId === 'none' ? null :
+    : occurrenceChoice === 'none' ? null :
+      futureEntry && !occurrenceChoice ? futureSource :
+      headerFileId === 'none' ? null :
       imageCandidates.find((a) => a.fileId === headerFileId) ||
       imageCandidates[0] ||
       attachments.find((a) => a.mimeType === 'application/pdf' && a.local);
@@ -278,7 +303,8 @@ for (const e of events) {
     html: desc.html,
     summary: desc.summary,
     contacts: desc.contacts,
-    image: image && { ...image, alt: imageSource.title || e.summary || '', position: eventImageFocus(e, master) },
+    image: image && { ...image, alt: imageSource.title || e.summary || '',
+      position: futureEntry && !occurrenceChoice ? futureEntry.focus || '50,50' : eventImageFocus(e, master) },
     gallery,
     attachments: files,
   };
