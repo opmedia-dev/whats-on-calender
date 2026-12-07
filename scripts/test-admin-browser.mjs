@@ -444,6 +444,89 @@ try {
   assert.equal(await linkedPage.locator('#appNotice').isVisible(),false,'error notification can be dismissed');
   await linkedPage.close();
 
+  // Regression: a recurring event with an image used to ask two back-to-back
+  // confirmations and could silently return without saving either part.
+  // Drive the real form with an Apps Script test double (never live Calendar).
+  const savePage=await browser.newPage({viewport:{width:1400,height:940}});
+  savePage.on('pageerror', error=>errors.push(error.stack||error.message));
+  await savePage.addInitScript(()=>{
+    const date=new Intl.DateTimeFormat('en-CA',{
+      timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',
+    }).format(new Date());
+    const instanceId='weekly-save-instance';
+    const fixture={
+      id:instanceId,selectedId:instanceId,seriesId:'weekly-master',
+      title:'Weekly parish group',category:'general',categorySource:'selected',
+      startDate:date,endDate:date,startTime:'10:00',endTime:'11:00',
+      allDay:false,description:'Weekly group',location:'Parish hall',repeat:'weekly',
+      featured:false,visibility:'default',revision:'etag',isRecurring:true,
+      isInstance:true,attachments:[],headerImageId:'',imageFocus:'50,50',
+    };
+    const events=[{id:instanceId,seriesId:'weekly-master',recurring:true,
+      title:'Weekly parish group',category:'general',start:date+'T10:00:00Z',
+      end:date+'T11:00:00Z'}];
+    window.__saveUploadCalls=[];
+    function runner(success,failure){
+      return {
+        withSuccessHandler: fn=>runner(fn,failure),
+        withFailureHandler: fn=>runner(success,fn),
+        editorBootstrap: ()=>success({calendarName:'Parish',timeZone:'Europe/London',
+          capabilities:{eventCrud:true,recurring:true,imageUpload:true}}),
+        editorListEvents: ()=>success(events),
+        editorGetEvent: (id,scope)=>success({...fixture,
+          id:scope==='series'?'weekly-master':instanceId,
+          editScope:scope,selectedId:instanceId,isInstance:scope!=='series',
+          ...(scope==='series'?{selectedOccurrenceDate:date,seriesStartDate:date}:{})}),
+        editorSaveEvent: (value)=>{
+          window.__saveUploadCalls.push({kind:'save',scope:value.editScope});
+          success({saved:true,id:value.editScope==='following'?'new-future-series':
+            value.editScope==='series'?'weekly-master':instanceId,
+            scope:value.editScope==='following'?'series':value.editScope,
+            revision:'new-etag'});
+        },
+        editorUploadFile: (form)=>{
+          const image=form.querySelector('[name="attachment"]').files[0];
+          window.__saveUploadCalls.push({kind:'upload',
+            eventId:form.querySelector('[name="eventId"]').value,
+            scope:form.querySelector('[name="editScope"]').value,
+            name:image?.name,type:image?.type});
+          if(!image)failure(new Error('File input missing during upload'));
+          else success({uploaded:true,attachmentCount:1});
+        },
+      };
+    }
+    window.google={script:{run:runner(()=>{},()=>{})}};
+  });
+  await savePage.goto(url);
+  await savePage.getByText('Google Calendar · editor').waitFor({timeout:15000});
+  for(const scope of ['series','following']){
+    await savePage.locator('.event-pill').first().click();
+    await savePage.locator('#scopeBox').waitFor({state:'visible'});
+    await savePage.locator('input[name=scope][value='+scope+']').check();
+    await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
+    await savePage.locator('#appConfirmYes').click();
+    await savePage.locator('#appConfirmDialog').waitFor({state:'hidden'});
+    await savePage.locator('#uploadAttachment').setInputFiles({
+      name:'weekly-poster.png',mimeType:'image/png',buffer:tinyPng,
+    });
+    await savePage.locator('#save').click();
+    await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
+    assert.match(await savePage.locator('#appConfirmMessage').textContent(),
+      scope==='series'?/all occurrences in the series/:/future events/);
+    // Only one confirmation must be required to save and attach the image.
+    await savePage.locator('#appConfirmYes').click();
+    await savePage.locator('#editorDialog').waitFor({state:'hidden',timeout:12000});
+    const calls=await savePage.evaluate(()=>window.__saveUploadCalls.splice(0));
+    assert.deepEqual(calls.map(c=>c.kind),['save','upload'],
+      scope+' must complete BOTH Calendar save and file upload');
+    assert.equal(calls[0].scope,scope);
+    assert.equal(calls[1].eventId,scope==='series'?'weekly-master':'new-future-series');
+    assert.equal(calls[1].scope,'series');
+    assert.equal(calls[1].type,'image/png');
+    assert.equal(calls[1].name,'weekly-poster.png');
+  }
+  await savePage.close();
+
   await page.setViewportSize({ width: 390, height: 780 });
   await page.locator('#newEvent').click();
   await assertModal('mobile New event');
