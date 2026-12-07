@@ -1188,7 +1188,7 @@ function attachmentList(items){
    actions.append(label);
   }
   if(state.id){
-   const scheduled=!!(state.active?.scheduledImageIds||[]).includes(item.fileId);
+   const scheduled=(state.active?.scheduledImageIds||[]).includes(item.fileId);
    if(scheduled){
     if(state.scope==='following'&&item.fileId===state.active?.effectiveHeaderImageId){
      const stop=create('button','attachment-remove','Stop showing');
