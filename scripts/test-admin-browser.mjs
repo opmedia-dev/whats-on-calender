@@ -89,7 +89,7 @@ try {
     name:'december-poster.jpg',mimeType:'image/jpeg',buffer:jpegPoster,
   });
   assert.equal(await page.locator('#monthlyPreviewImage').isVisible(),true);
-  assert.match(await page.locator('#monthlyFileName').textContent(),/december-poster\\.jpg/);
+  assert.match(await page.locator('#monthlyFileName').textContent(),/december-poster\.jpg/);
   const webpPoster=await sharp(samplePoster).webp().toBuffer();
   await page.locator('#monthlyFile').setInputFiles({
     name:'december-poster.webp',mimeType:'image/webp',buffer:webpPoster,
