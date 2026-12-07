@@ -264,7 +264,9 @@ for (const e of events) {
   try { timeline = headerImageTimeline(master?.extendedProperties?.shared?.woHeaderTimeline); }
   catch(error){ warn('Future artwork history for '+(master?.summary||e.summary)+' is invalid: '+error.message); }
   const futureEntry = futureHeaderForDate(timeline,eventDate);
-  const futureIds = new Set(timeline.map(x=>x.id));
+  // Do not hide pictures already used on earlier dates. Only images uploaded
+  // specifically for a future date are excluded from older fallback media.
+  const futureIds = new Set(timeline.filter(x=>!x.reuse&&x.id!=='none').map(x=>x.id));
   // Explicit editor selection takes priority; legacy events keep the existing
   // first-image (then first-PDF) fallback, independent of featuring.
   const headerFileId = e.extendedProperties?.shared?.woHeaderImageId ||
@@ -278,7 +280,8 @@ for (const e of events) {
   const occurrenceChoice = instanceChoice !== masterChoice ? instanceChoice : '';
   const futureSource = futureEntry ? attachments.find(a =>
     a.fileId === futureEntry.id && IMAGE_TYPES.test(a.mimeType) && a.local) : null;
-  if(futureEntry && !futureSource) warn('Future image unavailable for '+(e.summary||e.id)+' from '+futureEntry.from);
+  if(futureEntry && futureEntry.id!=='none' && !futureSource)
+    warn('Future image unavailable for '+(e.summary||e.id)+' from '+futureEntry.from);
   const monthlyMarker = e.extendedProperties?.shared?.woMonthlyNotice === 'true';
   const monthlyMedia = attachments.filter((a) =>
     a.local && (IMAGE_TYPES.test(a.mimeType) || a.mimeType === 'application/pdf'));
