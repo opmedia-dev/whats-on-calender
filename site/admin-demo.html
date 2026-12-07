@@ -530,19 +530,19 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
 </div>
 </main>
 <dialog id="editorDialog" class="editor-dialog" aria-labelledby="dialogTitle">
- <div class="dialog-bar"><div><span class="dialog-kicker">Event editor</span><h2 id="dialogTitle">Event details</h2><p>Save changes to Google Calendar. The website will pick them up at its next update.</p></div><button id="closeEditor" type="button" class="dialog-close" aria-label="Close event editor">✕ Close</button></div>
+ <div class="dialog-bar"><div><span class="dialog-kicker">Event editor</span><h2 id="dialogTitle">Event details</h2><p>Changes appear on the website after its next update.</p></div><button id="closeEditor" type="button" class="dialog-close" aria-label="Close event editor">✕ Close</button></div>
 <div class="layout">
  <section class="panel">
-  <div class="panel-heading"><h2>Event details</h2><p>Your changes go to the parish's existing Google Calendar.</p></div>
+  <div class="panel-heading"><h2>Event details</h2><p>Changes are saved to the parish calendar.</p></div>
   <div class="panel-body">
    <form id="eventForm" novalidate>
     <fieldset id="scopeBox" hidden><legend>Which dates should change?</legend>
      <div class="scope-options">
-      <label class="scope-option"><input type="radio" name="scope" value="occurrence" checked><span>Only this date</span></label>
-      <label class="scope-option"><input type="radio" name="scope" value="following"><span>This date and later dates</span></label>
-      <label class="scope-option"><input type="radio" name="scope" value="series"><span>Every date in the series</span></label>
+      <label class="scope-option"><input type="radio" name="scope" value="occurrence" checked><span>Just this date</span></label>
+      <label class="scope-option"><input type="radio" name="scope" value="following"><span>From this date onwards</span></label>
+      <label class="scope-option"><input type="radio" name="scope" value="series"><span>All dates, including past ones</span></label>
      </div>
-     <p class="muted">You can change just the picture from this date without changing the schedule. Other changes may need a new repeating series. If dates have been moved or cancelled, you may need to use Google Calendar.</p>
+     <p class="muted">Changing the picture from this date keeps the event dates as they are. To change other details, you may need Google Calendar.</p>
     </fieldset>
     <div class="form-group-heading first"><span class="section-number" aria-hidden="true">01</span><div><h3>About the event</h3><p>Name, category, date and time</p></div></div>
     <div class="field"><label for="title">Event title</label><input id="title" required maxlength="180" placeholder="e.g. Community Coffee Morning"></div>
@@ -551,11 +551,11 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
       <option value="general">General</option><option value="worship">Worship & services</option><option value="community">Community</option>
       <option value="music">Music</option><option value="families">Children & families</option>
       <option value="heritage">Heritage & talks</option><option value="fundraising">Fundraising</option>
-     </select><small id="categoryHint">This also sets the label shown when an event has no picture.</small></div>
+     </select><small id="categoryHint">Used when an event has no picture.</small></div>
      <div class="field"><label for="repeat">Repeats</label><select id="repeat">
       <option value="none">Does not repeat</option><option value="weekly">Weekly</option>
-      <option value="monthly">Monthly</option><option value="custom">Custom…</option><option value="keep" hidden>Keep existing repeat dates</option>
-     </select><small id="repeatHint">Choose how often the event happens and when it ends.</small></div>
+      <option value="monthly">Monthly</option><option value="custom">Custom…</option><option value="keep" hidden>Keep current repeat pattern</option>
+     </select><small id="repeatHint">How often should it repeat?</small></div>
     </div>
     <div id="customRepeat" class="repeat-config" hidden>
      <div class="repeat-row">
@@ -584,7 +584,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
       <div class="field" id="repeatUntilField" hidden><label for="repeatUntil">Last date</label><input id="repeatUntil" type="date"></div>
       <div class="field" id="repeatCountField" hidden><label for="repeatCount">Occurrences</label><input id="repeatCount" type="number" min="1" max="999" value="10"></div>
      </div>
-     <p class="help">For example, every other Tuesday and Thursday for 12 meetings. Existing schedules can be kept unchanged.</p>
+     <p class="help">For example: every two weeks on Tuesday and Thursday, for 12 events.</p>
     </div>
     <div class="two">
      <div class="field"><label for="startDate">Start date</label><input id="startDate" required type="date"></div>
@@ -597,17 +597,17 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
      <div class="field"><label for="endTime">End time</label><input id="endTime" type="time" required></div>
     </div>
     <div class="field"><label for="location">Location</label><input id="location" maxlength="1000" placeholder="Church, hall or another venue"></div>
-    <div class="form-group-heading"><span class="section-number" aria-hidden="true">02</span><div><h3>Where it appears</h3><p>Choose who can see this event</p></div></div>
-    <div class="field"><label for="visibility">Who can see this event?</label>
+    <div class="form-group-heading"><span class="section-number" aria-hidden="true">02</span><div><h3>Visibility</h3><p>Who can see the event?</p></div></div>
+    <div class="field"><label for="visibility">Visibility</label>
      <select id="visibility">
       <option value="default">Use the calendar's usual setting</option>
       <option value="public">Public</option>
       <option value="private">Private (keep off the parish website)</option>
      </select>
-     <small id="visibilityHint">Private events remain in Google Calendar for editors but won't appear on the public website after its next update.</small>
+     <small id="visibilityHint">Private events stay in the calendar but are hidden from the website.</small>
     </div>
      <div class="featured-setting"><label class="check" for="featured"><input id="featured" type="checkbox"> <strong>Feature this event</strong></label>
-      <p class="help">Show this event in the website banner and Highlights. It will still appear in the full calendar if this box is unticked.</p>
+      <p class="help">Show this event in the banner and Highlights. It will still appear in the calendar if unticked.</p>
      </div>
      
     <div class="form-group-heading"><span class="section-number" aria-hidden="true">03</span><div><h3>Description</h3><p>What visitors need to know</p></div></div>
@@ -622,14 +622,14 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
      <div id="description" class="rich-editor" contenteditable="true" role="textbox" aria-labelledby="descriptionLabel" aria-multiline="true" data-placeholder="Event details for visitors…"></div>
      <p class="help">Use the toolbar to add bold text, lists or links. These will be saved with the event.</p>
     </div>
-    <div class="form-group-heading"><span class="section-number" aria-hidden="true">04</span><div><h3>Pictures and files</h3><p>Add a main picture, gallery photos or documents</p></div></div>
+    <div class="form-group-heading"><span class="section-number" aria-hidden="true">04</span><div><h3>Pictures and files</h3><p>Add photos or documents</p></div></div>
     <div class="field attachments-field">
      <label>Files already attached</label>
-     <p class="help">The main picture appears on event cards. Other photos appear in the gallery; documents appear in Downloads.</p>
+     <p class="help">Choose a main picture for event cards. Other photos go in the gallery.</p>
      <div id="attachmentList" class="attachment-list"><span class="muted">No attachments yet</span></div>
-     <p id="headerImageHint" class="help">No main picture selected. Older events may use the first attached picture.</p>
+     <p id="headerImageHint" class="help">No main picture chosen. Older events may use the first attached photo.</p>
      <div id="imageFocusControls" class="crop-editor" hidden>
-      <div class="crop-editor-header"><strong>Position the main picture</strong><small>Move the photo in the preview, or choose a position below.</small></div>
+      <div class="crop-editor-header"><strong>Picture position</strong><small>Drag the picture, or choose a position below.</small></div>
       <div class="crop-position-row">
        <div class="crop-pad" role="group" aria-label="Header image position">
        <button type="button" data-focus="0,0" title="Top left" aria-label="Top left" aria-pressed="false">↖</button>
@@ -642,7 +642,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
        <button type="button" data-focus="50,100" title="Bottom centre" aria-label="Bottom centre" aria-pressed="false">↓</button>
        <button type="button" data-focus="100,100" title="Bottom right" aria-label="Bottom right" aria-pressed="false">↘</button>
        </div>
-       <p class="help">This changes how the photo is cropped on event cards. The full photo remains in the event details. Save to keep the crop.</p>
+       <p class="help">Only the picture crop changes. The full photo stays available. Save to keep this position.</p>
       </div>
      </div>
     </div>
@@ -666,15 +666,15 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
      <button type="button" id="uploadClear" class="upload-clear">Remove</button>
     </div>
     <div class="upload-placement"><label for="imageRole">Where should this picture appear?</label>
-     <select id="imageRole" name="imageRole"><option value="header">Main picture on event cards</option><option value="gallery">Photo gallery</option></select>
+     <select id="imageRole" name="imageRole"><option value="header">Main event picture</option><option value="gallery">Photo gallery</option></select>
     </div>
     <details class="upload-options">
      <summary>Picture size and format</summary>
      <label class="check" for="optimiseUpload"><input id="optimiseUpload" type="checkbox" checked> Make large pictures smaller before uploading</label>
-     <p class="help">Large photos can be saved as smaller WebP files before upload. HEIC, HEIF and BMP pictures need converting to display correctly. PDFs, documents and animated GIFs are left as they are. The original file on your device is unchanged.</p>
+     <p class="help">Large pictures can be made smaller before uploading. Some formats are converted to WebP. Your original file stays unchanged.</p>
     </details>
     <div class="upload-actions">
-     <p class="help" id="futureImageHint">Choose <strong>Save event</strong> below to save your changes and upload the file.</p>
+     <p class="help" id="futureImageHint">Select <strong>Save and upload</strong> to add this file.</p>
      <button type="submit" id="uploadButton" class="btn" hidden disabled>Upload file only</button>
     </div>
     <p id="uploadStatus" class="status" role="status" aria-live="polite"></p>
@@ -683,7 +683,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
   </div>
  </section>
  <aside class="panel preview" aria-label="Live website preview">
-  <div class="panel-heading"><h2>Event preview</h2><p>See how the event card may look. Saving updates the calendar first.</p></div>
+  <div class="panel-heading"><h2>Event preview</h2><p>See how the event may look on the website.</p></div>
   <div class="panel-body">
    <div class="preview-card">
     <div id="art" class="preview-art" data-type="general">
@@ -694,7 +694,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
     <div class="preview-info"><h3 id="pvTitle">Your event title</h3><p id="pvDate">Select an event date</p><p id="pvLocation" hidden></p></div>
    </div>
    <div id="previewDescription">Your event description will appear here.</div>
-   <p class="help">This is a preview. The website will show your saved changes after its next update.</p>
+   <p class="help">The website updates after you save.</p>
   </div>
  </aside>
 </div>
@@ -705,7 +705,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
   <div class="monthly-head">
     <div><span class="dialog-kicker">WEBSITE CONTENT</span>
       <h2 id="monthlyDialogTitle">Monthly What's On poster</h2>
-      <p>Choose a month, then upload the finished poster.</p></div>
+      <p>Choose a month and a poster.</p></div>
     <button id="monthlyClose" type="button" class="dialog-close" aria-label="Close monthly poster manager">✕ Close</button>
   </div>
   <div class="monthly-layout">
@@ -718,23 +718,23 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
             <button id="monthlyThisMonth" type="button" class="btn">This month</button>
             <button id="monthlyNextMonth" type="button" class="btn">Next month</button>
           </div>
-          <p class="help">This month's and next month's posters can appear in the banner, before their featured events.</p>
+          <p class="help">This month's and next month's posters appear before the featured events.</p>
         </div>
         <div class="monthly-field">
           <label for="monthlyFile">Poster file</label>
           <div class="monthly-drop">
             <icon name="file-image" hidden></icon>
             <strong>Choose a picture or PDF</strong>
-            <span>Choose the finished poster. Maximum file size: 8 MB</span>
+            <span>Maximum file size: 8 MB</span>
             <input id="monthlyFile" name="attachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/bmp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.avif,.tif,.tiff,.bmp,.heic,.heif,application/pdf,.pdf">
           </div>
           <p class="monthly-file-name" id="monthlyFileName" aria-live="polite">No file chosen.</p>
-          <p class="help">Saving a new poster replaces the one for this month. Older months are kept.</p>
+          <p class="help">The new poster replaces this month's. Older months stay unchanged.</p>
         </div>
         <input id="monthlyRevision" name="revision" type="hidden">
       </form>
       <p id="monthlyStatus" class="monthly-status" role="status" aria-live="polite">Choose a month to see its poster.</p>
-      <p class="help">After you save, the new poster will appear on the website at its next update.</p>
+      <p class="help">The website updates after you save.</p>
     </section>
     <section class="monthly-preview-panel" aria-label="Website card preview">
       <div class="monthly-preview-top">
@@ -756,7 +756,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
           <span id="monthlyPreviewAction">View monthly poster →</span>
         </div>
       </div>
-      <p class="help" id="monthlyPreviewHint">You can preview most pictures here. For a PDF, the website will show its first page after publishing.</p>
+      <p class="help" id="monthlyPreviewHint">For a PDF, the website shows the first page.</p>
     </section>
   </div>
   <footer class="monthly-footer">
