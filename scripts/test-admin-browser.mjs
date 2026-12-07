@@ -636,7 +636,8 @@ try {
     assert.match(await savePage.locator('#previewHeaderImage').getAttribute('src'),/scheduled-header-001/,scope);
     assert.equal(await savePage.locator('#previewHeaderImage').evaluate(el=>el.style.objectPosition),'73% 18%',scope);
     assert.equal(await savePage.locator('#attachmentList .attachment-item').count(),3,scope);
-    assert.equal(await savePage.locator('#attachmentList .attachment-item .attachment-remove').count(),2,
+    assert.equal(await savePage.locator('#attachmentList .attachment-item button.attachment-remove')
+      .filter({hasText:/^Remove$/}).count(),2,
       'dated picture must not have a normal Remove attachment action');
     if(scope==='following'){
       assert.equal(await savePage.locator('#attachmentList .undo-dated-picture').isVisible(),true);
