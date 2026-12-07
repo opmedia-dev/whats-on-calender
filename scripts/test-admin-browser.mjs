@@ -620,6 +620,26 @@ try {
     assert.equal(calls[0].revision,'etag');
     assert.equal(calls[0].imageId,choice);
   }
+  // Even without a dated timeline yet, the CURRENT main picture should
+  // have a working Stop showing option in future scope. The old UI instead
+  // offered Remove, which the backend rejected as unsupported.
+  await savePage.locator('.event-pill').first().click();
+  await savePage.locator('input[name=scope][value=following]').check();
+  await savePage.waitForFunction(()=>
+    document.querySelector('input[name=scope][value=following]')?.checked &&
+    document.getElementById('status')?.textContent.includes('Loaded from calendar'));
+  assert.equal(await savePage.locator('#attachmentList .attachment-item button.attachment-remove')
+    .filter({hasText:/^Remove$/}).count(),0);
+  await savePage.locator('#attachmentList .attachment-item').first().getByText('Stop showing').click();
+  assert.equal(await savePage.locator('#save').textContent(),'Save picture change');
+  await savePage.locator('#save').click();
+  await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
+  await savePage.locator('#appConfirmYes').click();
+  await savePage.locator('#editorDialog').waitFor({state:'hidden',timeout:12000});
+  const originalStop=await savePage.evaluate(()=>window.__saveUploadCalls.splice(0));
+  assert.deepEqual(originalStop.map(c=>c.kind),['existing-header']);
+  assert.equal(originalStop[0].imageId,'none');
+
   // Scheduled pictures must render for the selected occurrence in EVERY
   // edit scope, not disappear unless the future-only scope is checked.
   await savePage.evaluate(()=>{window.__datedPictureMode=true;window.__datedPicturePast=false});
@@ -637,8 +657,8 @@ try {
     assert.equal(await savePage.locator('#previewHeaderImage').evaluate(el=>el.style.objectPosition),'73% 18%',scope);
     assert.equal(await savePage.locator('#attachmentList .attachment-item').count(),3,scope);
     assert.equal(await savePage.locator('#attachmentList .attachment-item button.attachment-remove')
-      .filter({hasText:/^Remove$/}).count(),2,
-      'dated picture must not have a normal Remove attachment action');
+      .filter({hasText:/^Remove$/}).count(),scope==='following'?0:2,
+      'dated images and future-only scopes must not have a non-working Remove attachment action');
     if(scope==='following'){
       assert.equal(await savePage.locator('#attachmentList .undo-dated-picture').isVisible(),true);
       const stop=savePage.locator('#attachmentList .attachment-item').last().getByText('Stop showing');
