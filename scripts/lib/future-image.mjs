@@ -17,3 +17,13 @@ export function futureHeaderForDate(entries, date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   return entries.filter(e=>e.from<=date).at(-1)||null;
 }
+
+
+// The editor stores coordinates as "x,y". CSS object-position requires
+// "x% y%"; without this conversion public cards silently re-centre the crop.
+export function futureHeaderPosition(entry) {
+  const match=String(entry?.focus||'').match(/^(\d{1,3}),(\d{1,3})$/);
+  if(!match)return '50% 50%';
+  const x=Number(match[1]),y=Number(match[2]);
+  return x<=100&&y<=100 ? x+'% '+y+'%' : '50% 50%';
+}

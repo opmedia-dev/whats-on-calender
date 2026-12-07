@@ -543,6 +543,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
       <label class="scope-option"><input type="radio" name="scope" value="series"><span>All dates, including past ones</span></label>
      </div>
      <p class="muted">Changing the picture from this date keeps the event dates as they are. To change other details, you may need Google Calendar.</p>
+      <p class="help" id="seriesEndHint" hidden></p>
     </fieldset>
     <div class="form-group-heading first"><span class="section-number" aria-hidden="true">01</span><div><h3>About the event</h3><p>Name, category, date and time</p></div></div>
     <div class="field"><label for="title">Event title</label><input id="title" required maxlength="180" placeholder="e.g. Community Coffee Morning"></div>
@@ -803,7 +804,7 @@ function updateRefreshCountdown(){
 }
 updateRefreshCountdown();
 setInterval(updateRefreshCountdown,1000);
-var state={events:[],date:new Date(),mode:'month',busy:false,id:'',revision:'',scope:'occurrence',active:null,changed:false,dirty:false,baselineValues:'',baselineHeader:'',attachments:[],headerImageId:'',draftImageUrl:'',imageFocus:'50,50',uploadConfigured:false,expandedDays:new Set()};
+var state={events:[],date:new Date(),mode:'month',busy:false,id:'',revision:'',scope:'occurrence',active:null,changed:false,dirty:false,baselineValues:'',baselineHeader:'',baselineFocus:'50,50',attachments:[],headerImageId:'',draftImageUrl:'',imageFocus:'50,50',uploadConfigured:false,expandedDays:new Set()};
 function key(d){return d.toISOString().slice(0,10)}
 function fromDate(s){return new Date(s+'T12:00:00Z')}
 function add(s,n){var d=fromDate(s);d.setUTCDate(d.getUTCDate()+n);return key(d)}
@@ -1035,7 +1036,7 @@ function updateUploadUI(){
   $('uploadSelectedMeta').textContent=(file.size<1024*1024?Math.max(1,Math.round(file.size/1024))+' KB':(file.size/1024/1024).toFixed(1)+' MB')+' · '+(file.type.split('/').pop()||'File').toUpperCase();
  }
  const future=state.active?.isRecurring&&state.scope==='following';
- const selectedOldPicture=future&&state.headerImageId!==state.baselineHeader;
+ const selectedOldPicture=future&&(state.headerImageId!==state.baselineHeader||state.imageFocus!==state.baselineFocus);
  $('save').textContent=file?'Save and upload':selectedOldPicture?'Save picture change':'Save event';
  // The Upload file only button attaches a file to a single occurrence; do not
  // offer it for future-only changes that require the date-effective pathway.
@@ -1305,7 +1306,8 @@ function newEntry(date){
  $('description').replaceChildren();state.headerImageId='';state.imageFocus='50,50';resetDraftImage();attachmentList([]);
  $('title').value='';$('category').value='general';$('repeat').value='none';
  $('startDate').value=$('endDate').value=date||today();$('startTime').value='10:00';$('endTime').value='11:00';
- $('scopeBox').hidden=true;$('repeat').disabled=false;$('visibility').disabled=false;
+ $('scopeBox').hidden=true;$('seriesEndHint').hidden=true;
+ $('repeat').disabled=false;$('visibility').disabled=false;
  $('startDate').disabled=false;$('endDate').disabled=false;$('seriesDateHint').hidden=true;
  $('visibilityHint').textContent='Private events stay in Google Calendar but will be hidden from the website after its next update.';
  $('repeat').querySelector('[value=keep]').hidden=true;
@@ -1427,7 +1429,14 @@ function put(e){
  $('repeatHint').textContent=e.repeat==='keep'?'This event has a custom repeat pattern. Keep it to preserve the dates.':'Choose weekly, monthly or a custom schedule.';
  $('categoryHint').textContent=e.categorySource==='suggested'?'Suggested category. Check before saving.':'Saved with this event.';
  
- adjustAllDay();preview();pending(false);state.dirty=false;state.baselineValues=futureEventValues();state.baselineHeader=state.headerImageId;showEditor('Edit event');status(linked?'Loaded from calendar. No changes saved yet.':'Preview mode. Changes cannot be saved.');
+ adjustAllDay();preview();pending(false);state.dirty=false;state.baselineValues=futureEventValues();state.baselineHeader=state.headerImageId;
+ state.baselineFocus=state.imageFocus;
+ $('seriesEndHint').hidden=!e.seriesEndsOn&&!e.seriesOccurrenceCount;
+ $('seriesEndHint').textContent=e.seriesEndsOn
+  ? 'This event is set to stop repeating on '+pretty(e.seriesEndsOn,{timeZone:'UTC',day:'numeric',month:'long',year:'numeric'})+'. Changing the picture will not extend its dates.'
+  : e.seriesOccurrenceCount?'This event is set to repeat '+e.seriesOccurrenceCount+' times. Changing its picture will not add dates.':'';
+ if(e.futureImageWarning)status(e.futureImageWarning,true);
+ showEditor('Edit event');status(linked?'Loaded from calendar. No changes saved yet.':'Preview mode. Changes cannot be saved.');
 }
 async function openEvent(id,scope){
  if(state.busy)return;pending(true);status('Opening event…');
@@ -1484,7 +1493,8 @@ async function save(ev){
  const wholeSeries=recurring&&state.scope==='series';
  const futureSeries=recurring&&state.scope==='following';
  const previousPictureChanged=state.headerImageId!==state.baselineHeader;
- const futureArtwork=!!(futureSeries&&(file||previousPictureChanged));
+ const cropChanged=state.imageFocus!==state.baselineFocus;
+ const futureArtwork=!!(futureSeries&&(file||previousPictureChanged||cropChanged));
  if(futureSeries&&!futureArtwork&&state.baselineValues===futureEventValues()){
   status('No changes to save. To change the picture, choose an attached picture or upload a new one.',true);return;
  }
