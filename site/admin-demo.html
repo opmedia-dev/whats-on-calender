@@ -907,7 +907,7 @@ function call(fn){var args=Array.prototype.slice.call(arguments,1);return new Pr
  var delay=/^(editorSaveEvent|editorUploadFile|editorUploadFutureHeader|editorDeleteEvent|editorSaveMonthlyPoster|editorDeleteMonthlyPoster)$/.test(fn)?120000:45000;
  var timer=setTimeout(function(){
   if(settled)return;settled=true;
-  reject(new Error(Google has not responded. Your change may still have saved. Check the event in Google Calendar and any new file in Drive before trying again.'));
+  reject(new Error('Google has not responded. Your change may still have saved. Check the event in Google Calendar and any new file in Drive before trying again.'));
  },delay);
  function finish(callback,value){if(settled)return;settled=true;clearTimeout(timer);callback(value)}
  try{
