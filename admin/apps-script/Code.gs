@@ -377,7 +377,7 @@ function normalise_(form) {
 // existing detached future exceptions rather than silently discard them.
 function followingPlan_(record) {
   if (!record.selected.recurringEventId || !record.master?.recurrence?.length) {
-    throw new Error('Open a dated occurrence of the repeating event, then choose This date and later dates.');
+    throw new Error('Open a date in the repeating event, then choose From this date onwards.');
   }
   const master = record.master, selected = record.selected;
   const ruleLines = master.recurrence;
@@ -555,7 +555,7 @@ function editorSaveEvent(form) {
       // Reject a narrower privacy change rather than silently affect the whole series.
       const previousVisibility = record.master?.visibility || record.target.visibility || 'default';
       if (parsed.body.visibility !== previousVisibility) {
-        throw new Error('Privacy applies to the repeating series. Choose This date and later dates, or Every date in the series, to change it.');
+        throw new Error('Visibility applies to the whole series. Choose From this date onwards or All dates, including past ones.');
       }
       delete parsed.body.visibility;
       // Instance exceptions cannot alter recurring masters.
