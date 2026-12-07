@@ -171,7 +171,7 @@ test('attachment removal only detaches the selected file and preserves the origi
 
 test('removing a file from future occurrences without first splitting is refused',()=>{
  const {context,selected,calls}=fixture();
- assert.throws(()=>context.editorRemoveAttachment(selected.id,'following',selected.etag,'poster-image'),/can't remove a file from only the later dates/);
+ assert.throws(()=>context.editorRemoveAttachment(selected.id,'following',selected.etag,'poster-image'),/cannot remove a file from future dates only/);
  assert.equal(calls.filter(c=>c.method==='patch').length,0);
 });
 test('this-and-future splits series, retains media and previous history, and returns new series ID',()=>{
