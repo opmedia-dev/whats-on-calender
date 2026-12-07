@@ -652,7 +652,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
     <input type="hidden" name="editScope" id="uploadEditScope" value="occurrence">
     <div class="upload-heading"><strong>Add an image or attachment</strong><small>Images, PDF, Word or Excel · Up to 8 MB</small></div>
     <div class="upload-dropzone" id="uploadDropzone">
-     <input type="file" name="attachment" id="uploadAttachment" class="upload-file-input" accept="image/jpeg,image/png,image/webp,image/gif,application/pdf,.doc,.docx,.xls,.xlsx,.txt">
+     <input type="file" name="attachment" id="uploadAttachment" class="upload-file-input" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/bmp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.avif,.tif,.tiff,.bmp,.heic,.heif,application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.txt">
      <label for="uploadAttachment" class="upload-drop-target">
       <span class="upload-drop-symbol" aria-hidden="true">＋</span>
       <strong>Choose a file or drop it here</strong>
@@ -669,7 +669,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
     <details class="upload-options">
      <summary>Image upload options</summary>
      <label class="check" for="optimiseUpload"><input id="optimiseUpload" type="checkbox" checked> Optimise large pictures for faster uploading</label>
-     <p class="help">Large JPEG, PNG or WebP files may be converted to a smaller WebP copy. Untick to keep the exact original. PDFs, documents and GIFs are unchanged.</p>
+     <p class="help">Large images can be reduced to WebP before upload. HEIC, HEIF and BMP are converted for website compatibility; PDFs, documents and animated GIFs are unchanged.</p>
     </details>
     <div class="upload-actions">
      <p class="help">Use <strong>Save event</strong> below to save changes and upload your selected file together.</p>
@@ -722,9 +722,9 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
           <label for="monthlyFile">Monthly notice</label>
           <div class="monthly-drop">
             <icon name="file-image" hidden></icon>
-            <strong>Choose a PNG image or PDF</strong>
+            <strong>Choose an image or PDF</strong>
             <span>Upload the finished monthly notice · Maximum 8 MB</span>
-            <input id="monthlyFile" name="attachment" type="file" accept=".png,.pdf,image/png,application/pdf">
+            <input id="monthlyFile" name="attachment" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/bmp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.avif,.tif,.tiff,.bmp,.heic,.heif,application/pdf,.pdf">
           </div>
           <p class="monthly-file-name" id="monthlyFileName" aria-live="polite">No new file selected.</p>
           <p class="help">Selecting a file replaces the poster for this month. Previous months are kept automatically.</p>
@@ -745,7 +745,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
           <div id="monthlyPreviewFallback" class="monthly-preview-placeholder">
             <span class="monthly-placeholder-icon" aria-hidden="true">▤</span>
             <strong id="monthlyPlaceholderTitle">Your monthly poster</strong>
-            <small>PNG or PDF</small>
+            <small>Image or PDF</small>
           </div>
         </div>
         <div class="monthly-preview-copy">
@@ -754,7 +754,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
           <span id="monthlyPreviewAction">View monthly poster →</span>
         </div>
       </div>
-      <p class="help" id="monthlyPreviewHint">A PNG can be previewed immediately. For PDFs, the website creates an image of the first page after publishing.</p>
+      <p class="help" id="monthlyPreviewHint">Images are previewed when your browser supports the format. PDFs are previewed from their first page after publishing.</p>
     </section>
   </div>
   <footer class="monthly-footer">
@@ -952,8 +952,78 @@ function safeRich(html){
  return host.innerHTML;
 }
 function richHTML(){return safeRich($('description').innerHTML)}
+// Keep picker options, client checks and the Apps Script MIME whitelist aligned.
+const IMAGE_UPLOAD_TYPES=['image/jpeg','image/png','image/webp','image/gif',
+ 'image/avif','image/tiff','image/bmp','image/heic','image/heif'];
+const IMAGE_ACCEPT='image/jpeg,image/png,image/webp,image/gif,image/avif,image/tiff,image/bmp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.gif,.avif,.tif,.tiff,.bmp,.heic,.heif';
+function imageMime(file){
+ const mime=String(file?.type||'').toLowerCase();
+ if(IMAGE_UPLOAD_TYPES.includes(mime))return mime;
+ if(mime && mime!=='application/octet-stream')return mime;
+ const ext=String(file?.name||'').split('.').pop().toLowerCase();
+ return ({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',
+  gif:'image/gif',avif:'image/avif',tif:'image/tiff',tiff:'image/tiff',
+  bmp:'image/bmp',heic:'image/heic',heif:'image/heif'})[ext]||mime;
+}
+function imageSupported(file){return IMAGE_UPLOAD_TYPES.includes(imageMime(file))}
+function replaceUploadFile(input,file){
+ if(typeof DataTransfer==='undefined')throw new Error('This browser cannot prepare this image format. Export a JPEG or PNG instead.');
+ const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;
+}
+async function prepareImageUpload(input,optimise){
+ const source=input.files[0];if(!source||!imageSupported(source))return;
+ const mime=imageMime(source);
+ // HEVC/HEIC is unsupported by the standard hosted Sharp binaries. BMP is
+ // likewise normalised so every published poster has a reliable WebP preview.
+ const mustConvert=['image/heic','image/heif','image/bmp'].includes(mime);
+ const shouldOptimise=optimise&&mime!=='image/gif'&&source.size>=700000;
+ if(!mustConvert&&!shouldOptimise){
+  if(source.type!==mime)replaceUploadFile(input,new File([source],source.name,{type:mime,lastModified:source.lastModified}));
+  return;
+ }
+ let image,previewUrl='';
+ try{
+  try{
+   if(typeof createImageBitmap==='function')image=await createImageBitmap(source);
+  }catch(error){ /* Some browsers decode HEIC in an HTML image, not ImageBitmap. */ }
+  if(!image){
+   previewUrl=URL.createObjectURL(source);
+   image=await new Promise(function(resolve,reject){
+    const element=new Image();
+    element.onload=function(){resolve(element)};
+    element.onerror=function(){reject(new Error('Unable to decode this image'))};
+    element.src=previewUrl;
+   });
+  }
+  const iw=image.naturalWidth||image.width,ih=image.naturalHeight||image.height;
+  if(!iw||!ih)throw new Error('Image dimensions unavailable');
+  const scale=Math.min(1,2400/Math.max(iw,ih));
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.max(1,Math.round(iw*scale));
+  canvas.height=Math.max(1,Math.round(ih*scale));
+  const context=canvas.getContext('2d');if(!context)throw new Error('Image canvas unavailable');
+  context.drawImage(image,0,0,canvas.width,canvas.height);
+  const output=await new Promise(function(resolve){canvas.toBlob(resolve,'image/webp',0.88)});
+  if(!output||output.type!=='image/webp')throw new Error('Unable to export a WebP image');
+  if(!mustConvert&&output.size>=source.size*0.9){
+   if(source.type!==mime)replaceUploadFile(input,new File([source],source.name,{type:mime,lastModified:source.lastModified}));
+   return;
+  }
+  const name=source.name.replace(/\.[^.]+$/,'')+'.webp';
+  replaceUploadFile(input,new File([output],name,{type:'image/webp',lastModified:Date.now()}));
+  const kb=n=>Math.max(1,Math.round(n/1024))+' KB';
+  $('uploadStatus').textContent='Prepared '+kb(source.size)+' → '+kb(output.size)+' as WebP.';
+ }catch(error){
+  if(mustConvert)throw new Error('This browser cannot convert '+source.name+'. Please export it as JPEG, PNG or WebP and try again.');
+  if(source.type!==mime)replaceUploadFile(input,new File([source],source.name,{type:mime,lastModified:source.lastModified}));
+  console.warn('Image optimisation unavailable; original will be uploaded:',error);
+ }finally{
+  if(image&&typeof image.close==='function')image.close();
+  if(previewUrl)URL.revokeObjectURL(previewUrl);
+ }
+}
 function updateUploadUI(){
- $('uploadAttachment').accept='image/jpeg,image/png,image/webp,image/gif,application/pdf,.doc,.docx,.xls,.xlsx,.txt';
+ $('uploadAttachment').accept=IMAGE_ACCEPT+',application/pdf,.pdf,.doc,.docx,.xls,.xlsx,.txt';
  $('optimiseUpload').disabled=false;
  const file=$('uploadAttachment').files[0];
  $('uploadDropzone').classList.toggle('has-file',!!file);
@@ -977,36 +1047,14 @@ function resetDraftImage(){
   ? 'Image uploads are unavailable until EDITOR_UPLOAD_FOLDER_ID is configured and deployed.' : '';
  updateUploadUI();
 }
-// Reduce bytes sent through Apps Script, preserving the original local file.
+// Reduce bytes sent through Apps Script while preserving the original local file.
 async function optimiseUpload(){
- const input=$('uploadAttachment'),file=input.files[0];
- if(!file||!$('optimiseUpload').checked||file.size<700000||
-    !/^(image\/jpeg|image\/png|image\/webp)$/.test(file.type))return;
- if(typeof createImageBitmap!=='function'||typeof DataTransfer==='undefined')return;
- let image;
- try{
-  image=await createImageBitmap(file);
-  const scale=Math.min(1,2400/Math.max(image.width,image.height));
-  const width=Math.max(1,Math.round(image.width*scale));
-  const height=Math.max(1,Math.round(image.height*scale));
-  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
-  const context=canvas.getContext('2d');if(!context)return;
-  context.drawImage(image,0,0,width,height);
-  const output=await new Promise(function(resolve){canvas.toBlob(resolve,'image/webp',0.88)});
-  if(!output||output.type!=='image/webp'||output.size>=file.size*0.9)return;
-  const name=file.name.replace(/\.[^.]+$/,'')+'.webp';
-  const transfer=new DataTransfer();
-  transfer.items.add(new File([output],name,{type:'image/webp',lastModified:Date.now()}));
-  input.files=transfer.files;
+ await prepareImageUpload($('uploadAttachment'),$('optimiseUpload').checked);
+ if($('uploadAttachment').files[0]){
   if(state.draftImageUrl)URL.revokeObjectURL(state.draftImageUrl);
-  state.draftImageUrl=URL.createObjectURL(input.files[0]);
+  state.draftImageUrl=URL.createObjectURL($('uploadAttachment').files[0]);
   refreshImagePreview();updateUploadUI();
-  const kb=n=>Math.max(1,Math.round(n/1024))+' KB';
-  $('uploadStatus').textContent='Optimised '+kb(file.size)+' → '+kb(output.size)+'. Uploading the smaller copy…';
- }catch(error){
-  console.warn('Image optimisation unavailable; original will be used:',error);
-  $('uploadStatus').textContent='Optimisation unavailable; uploading the original image.';
- }finally{if(image)image.close()}
+ }
 }
 function mediaUrl(item){
  if(item && item.fileId && /^[A-Za-z0-9_-]{10,}$/.test(item.fileId))
@@ -1511,7 +1559,7 @@ function monthlyRender(){
   $(id).disabled=monthlyState.busy;
  $('monthlyPreviewAction').textContent=
   (file?.type||old?.mimeType)==='application/pdf'?'Open monthly PDF →':'View monthly poster →';
- const source=file?.type==='image/png'?monthlyState.previewUrl:
+ const source=file&&imageSupported(file)?monthlyState.previewUrl:
   (!file?old?.thumbnail||'':'');
  const img=$('monthlyPreviewImage'),holder=$('monthlyPreviewFallback');
  img.hidden=!source;holder.hidden=!!source;
@@ -1529,7 +1577,7 @@ async function monthlyLoad(){
  const month=$('monthlyMonth').value,request=++monthlyState.request;
  monthlyRelease();$('monthlyFile').value='';$('monthlyRevision').value='';
  monthlyState.record=null;monthlyState.busy=!!linked;
- monthlyStatus(linked?'Looking for a saved poster…':'Read-only demonstration. Select a PNG to preview it.');
+ monthlyStatus(linked?'Looking for a saved poster…':'Read-only demonstration. Select an image to preview it.');
  monthlyRender();
  if(!linked)return;
  try{
@@ -1538,7 +1586,7 @@ async function monthlyLoad(){
   monthlyState.record=record;$('monthlyRevision').value=record.revision||'';
   monthlyStatus(record.file
    ?'Poster saved for '+monthlyLabel(month)+'. Choose a file to replace it.'
-   :'No poster saved for '+monthlyLabel(month)+'. Choose a PNG or PDF.');
+   :'No poster saved for '+monthlyLabel(month)+'. Choose an image or PDF.');
  }catch(error){
   if(request!==monthlyState.request)return;
   monthlyStatus(error.message||String(error),true);
@@ -1577,13 +1625,15 @@ $('monthlyDialog').addEventListener('cancel',function(event){event.preventDefaul
 $('monthlyFile').addEventListener('change',function(){
  monthlyRelease();
  const file=this.files[0];
- if(file&&!['image/png','application/pdf'].includes(file.type)){
-  this.value='';monthlyStatus('Please choose a PNG image or PDF file.',true);monthlyRender();return;
+ if(file&&!(imageSupported(file)||file.type==='application/pdf')){
+  this.value='';monthlyStatus('Choose a supported image or PDF file. SVG is not supported.',true);monthlyRender();return;
  }
- if(file?.size>8*1024*1024){
-  this.value='';monthlyStatus('Choose a file smaller than 8 MB.',true);monthlyRender();return;
+ // Allow oversized images to be reduced before upload. Final size is checked
+ // after conversion; PDFs must already fit the 8 MB limit.
+ if(file?.type==='application/pdf'&&file.size>8*1024*1024){
+  this.value='';monthlyStatus('Choose a PDF smaller than 8 MB.',true);monthlyRender();return;
  }
- if(file?.type==='image/png')monthlyState.previewUrl=URL.createObjectURL(file);
+ if(file&&imageSupported(file))monthlyState.previewUrl=URL.createObjectURL(file);
  monthlyStatus(file?'Ready to save '+monthlyLabel($('monthlyMonth').value)+'.':
   monthlyState.record?.exists?'The saved poster is unchanged.':'Choose a file to publish.');
  monthlyRender();
@@ -1596,10 +1646,16 @@ $('monthlyForm').addEventListener('submit',async function(event){
  event.preventDefault();
  if(!linked||monthlyState.busy||!state.uploadConfigured)return;
  const file=$('monthlyFile').files[0];
- if(!file){monthlyStatus('Choose a PNG or PDF before saving.',true);return;}
+ if(!file){monthlyStatus('Choose an image or PDF before saving.',true);return;}
  monthlyState.busy=true;monthlyStatus('Saving the monthly poster…');monthlyRender();
  try{
   const form=$('monthlyForm');
+  await prepareImageUpload($('monthlyFile'),true);
+  const prepared=$('monthlyFile').files[0];
+  if(prepared?.size>8*1024*1024)throw new Error('Selected poster exceeds 8 MB, even after optimisation.');
+  if(prepared&&imageSupported(prepared)){
+   monthlyRelease();monthlyState.previewUrl=URL.createObjectURL(prepared);
+  }
   const outgoing=new FormData(form);
   const chosen=outgoing.get('attachment');
   if(!outgoing.get('month')||!chosen||!chosen.size){
