@@ -576,6 +576,9 @@ try {
     await savePage.locator('#save').click();
     assert.match(await savePage.locator('#status').textContent(),/No changes to save/);
     assert.equal((await savePage.evaluate(()=>window.__saveUploadCalls)).length,0);
+    // Error notices deliberately stay open until dismissed. Close before
+    // clicking Save, since the notice sits above the editor footer.
+    await savePage.locator('#appNoticeClose').click();
     await savePage.locator('input[name=headerMediaSelection][value='+choice+']').check();
     assert.equal(await savePage.locator('#save').textContent(),'Save picture change');
     await savePage.locator('#save').click();
