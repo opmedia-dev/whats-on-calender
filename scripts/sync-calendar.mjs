@@ -23,7 +23,7 @@ import { processDescription } from './lib/description.mjs';
 import { eventCategory } from './lib/event-category.mjs';
 import { eventFeatured } from './lib/featured.mjs';
 import { eventImageFocus } from './lib/image-focus.mjs';
-import { headerImageTimeline, futureHeaderForDate } from './lib/future-image.mjs';
+import { headerImageTimeline, futureHeaderForDate, futureHeaderPosition } from './lib/future-image.mjs';
 import { prepareCalendarOutput } from './lib/output-data.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -117,11 +117,30 @@ for (const id of new Set(events.map((e) => e.recurringEventId).filter(Boolean)))
 events = events.filter(e => !e.recurringEventId ||
   (masters.has(e.recurringEventId) && !isHidden(masters.get(e.recurringEventId))));
 
+// Read all date-effective picture IDs from the recurrence masters. Future
+// pictures are stored in Drive but NOT added as Calendar master attachments:
+// otherwise Google Calendar displays them on every historical occurrence.
+const masterTimelines = new Map();
+for (const [id, master] of masters) {
+  try {
+    masterTimelines.set(id,headerImageTimeline(master.extendedProperties?.shared?.woHeaderTimeline));
+  } catch(error) {
+    warn('Future-image dates are invalid for '+(master.summary||id)+': '+error.message);
+    masterTimelines.set(id,[]);
+  }
+}
+const dateEffectiveMedia = [...new Set([...masterTimelines.values()]
+  .flatMap(entries => entries.filter(e => e.id !== 'none').map(e => e.id)))].map(id => ({
+    fileId:id,title:'Scheduled event picture',
+    fileUrl:'https://drive.google.com/file/d/'+encodeURIComponent(id)+'/view',
+  }));
+
 // Attachment metadata (cheap) is fetched up front so a replaced poster counts as a change.
 const fileMeta = new Map();
 for (const a of [
   ...events.flatMap((e) => e.attachments || []),
   ...[...masters.values()].flatMap((e) => e.attachments || []),
+  ...dateEffectiveMedia,
 ]) {
   if (!a.fileId || fileMeta.has(a.fileId)) continue;
   const res = await get(DRIVE_API, `/files/${encodeURIComponent(a.fileId)}`,
@@ -253,16 +272,20 @@ for (const e of events) {
   // Future artworks live on the master rather than on every exception.
   // Resolve master media explicitly: expanded Calendar instances do not always
   // expose all master attachments in their own attachment list.
+  const timeline = master ? (masterTimelines.get(master.id) || []) : [];
+  const scheduledMedia = timeline.filter(entry => entry.id !== 'none').map(entry => ({
+    fileId:entry.id,
+    fileUrl:'https://drive.google.com/file/d/'+encodeURIComponent(entry.id)+'/view',
+    title:fileMeta.get(entry.id)?.name || 'Event picture',
+    mimeType:fileMeta.get(entry.id)?.mimeType || '',
+  }));
   const uniqueMedia = [...new Map([
-    ...(e.attachments || []), ...(master?.attachments || []),
+    ...(e.attachments || []), ...(master?.attachments || []), ...scheduledMedia,
   ].map(a => [a.fileId || a.fileUrl,a])).values()];
   const attachments = (await Promise.all(uniqueMedia.map(publishAttachment))).filter(Boolean);
   const eventDate = e.start.date ||
     new Intl.DateTimeFormat('en-CA', {timeZone,year:'numeric',month:'2-digit',day:'2-digit'})
       .format(new Date(e.start.dateTime));
-  let timeline = [];
-  try { timeline = headerImageTimeline(master?.extendedProperties?.shared?.woHeaderTimeline); }
-  catch(error){ warn('Future artwork history for '+(master?.summary||e.summary)+' is invalid: '+error.message); }
   const futureEntry = futureHeaderForDate(timeline,eventDate);
   // Do not hide pictures already used on earlier dates. Only images uploaded
   // specifically for a future date are excluded from older fallback media.
@@ -271,6 +294,8 @@ for (const e of events) {
   // first-image (then first-PDF) fallback, independent of featuring.
   const headerFileId = e.extendedProperties?.shared?.woHeaderImageId ||
     master?.extendedProperties?.shared?.woHeaderImageId || '';
+  const originalHeader = master?.extendedProperties?.shared?.woHeaderBeforeTimeline;
+  const beforeHeader = originalHeader === undefined ? headerFileId : originalHeader;
   const imageCandidates = attachments.filter((a) =>
     IMAGE_TYPES.test(a.mimeType) && a.local && !futureIds.has(a.fileId));
   // Expanded instances may inherit the master's metadata. Only a genuinely
@@ -289,12 +314,15 @@ for (const e of events) {
   // attached image/PDF takes precedence without removing the old Drive file.
   const imageSource = monthlyMarker
     ? monthlyMedia.at(-1) || null
+    // Date-effective instructions take precedence over instance defaults.
+    // They also apply to moved/edited future occurrences without changing
+    // any Calendar recurrence rules or exception dates.
+    : futureEntry ? futureEntry.id === 'none' ? null : futureSource
     : occurrenceChoice === 'none' ? null :
-      futureEntry && !occurrenceChoice ? futureSource :
-      headerFileId === 'none' ? null :
-      imageCandidates.find((a) => a.fileId === headerFileId) ||
-      imageCandidates[0] ||
-      attachments.find((a) => a.mimeType === 'application/pdf' && a.local);
+      beforeHeader === 'none' ? null :
+      imageCandidates.find((a) => a.fileId === (occurrenceChoice || beforeHeader)) ||
+      (originalHeader === undefined ? imageCandidates[0] ||
+        attachments.find((a) => a.mimeType === 'application/pdf' && a.local) : null);
   const image = imageSource ? await makeImage(imageSource) : null;
   const gallery = (await Promise.all(imageCandidates.filter((a) => a !== imageSource)
     .map(async a => {
@@ -311,7 +339,7 @@ for (const e of events) {
     summary: desc.summary,
     contacts: desc.contacts,
     image: image && { ...image, alt: imageSource.title || e.summary || '',
-      position: futureEntry && !occurrenceChoice ? futureEntry.focus || '50,50' : eventImageFocus(e, master) },
+      position: futureEntry ? futureHeaderPosition(futureEntry) : eventImageFocus(e, master) },
     gallery,
     attachments: files,
   };
