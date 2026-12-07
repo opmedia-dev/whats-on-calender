@@ -366,3 +366,22 @@ test('stopping a scheduled picture from a selected date saves a no-picture bound
  assert.equal(f.context.editorGetEvent(f.selected.id,'occurrence').effectiveHeaderImageId,'none');
  assert.equal(f.master.recurrence.length,2);
 });
+
+
+test('an individually edited occurrence keeps its original picture before the future cutoff',()=>{
+ const f=fixture();
+ f.context.editorUploadFutureHeader(f.payload);
+ f.selected.start.dateTime='2026-12-07T10:00:00+00:00';
+ f.selected.extendedProperties={shared:{woHeaderImageId:'one-off-poster-123'}};
+ f.selected.attachments=[{
+  fileId:'one-off-poster-123',
+  fileUrl:'https://drive.google.com/file/d/one-off-poster-123/view',
+  title:'One-off poster',mimeType:'image/jpeg',
+ }];
+ for(const scope of ['occurrence','series','following']){
+  const viewed=f.context.editorGetEvent(f.selected.id,scope);
+  assert.equal(viewed.effectiveHeaderImageId,'one-off-poster-123',scope);
+  assert.ok(viewed.attachments.some(x=>x.fileId==='one-off-poster-123'),scope);
+  assert.equal(viewed.futureImageFrom,'',scope);
+ }
+});
