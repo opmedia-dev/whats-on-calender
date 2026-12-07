@@ -50,9 +50,9 @@ of this requires a terminal, Node.js or `clasp`.
 For attachments, nominate a parish-controlled Google Drive folder shared
 with the editors (permission to add files). Set its **folder ID** as
 `EDITOR_UPLOAD_FOLDER_ID` in `Code.gs`, then enable the advanced Google
-Drive API service alongside Calendar. Uploads are limited to 8 MB each and
-common raster image (JPEG, PNG, WebP, GIF, AVIF, TIFF, BMP, HEIC and HEIF),
-PDF, Word, Excel and text files. HEIC/HEIF and BMP images are converted to
+Drive API service alongside Calendar. Uploads are limited to 8 MB per file. Supported formats include common raster
+images (JPEG, PNG, WebP, GIF, AVIF, TIFF, BMP, HEIC and HEIF), plus PDF,
+Word, Excel and text documents. HEIC/HEIF and BMP images are converted to
 WebP in the browser for reliable website rendering. SVG and other potentially
 active or unrecognised formats are intentionally blocked. Uploaded assets are made
 viewable to anyone with their link because the public site must show them.
