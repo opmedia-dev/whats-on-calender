@@ -1413,16 +1413,16 @@ function put(e){
  // Disabled inputs still expose their values to values() for safe validation.
  $('seriesDateHint').hidden=!editingWholeSeries;
  $('seriesDateHint').textContent=editingWholeSeries
-  ? 'Selected occurrence: '+e.selectedOccurrenceDate+'. Series originally began: '+e.seriesStartDate+'. The dates shown are reference only and cannot move the beginning of the recurring series; the times and other series details remain editable.'
+  ? 'Opened event date: '+e.selectedOccurrenceDate+'. Series started on '+e.seriesStartDate+'. These dates stay fixed here. You can still change the time and other details for the whole series.'
   : '';
  $('repeat').disabled=!!e.isRecurring && state.scope==='occurrence';
  $('visibility').disabled=!!e.isRecurring && state.scope==='occurrence';
  $('visibilityHint').textContent=$('visibility').disabled
-  ? 'Current privacy: '+($('visibility').value==='private'?'Private':$('visibility').value==='public'?'Public':'Calendar default')+'. To change it, select This event and future events or All events in the series above. You can still edit this occurrence without changing its privacy.'
-  : 'Privacy applies to '+(e.isRecurring && state.scope==='following'?'this date and future occurrences':e.isRecurring?'every event in the series':'this event')+'. Private events remain accessible to authorised editors but are excluded from all public What’s On displays after the next sync.';
+  ? 'Current visibility: '+($('visibility').value==='private'?'Private':$('visibility').value==='public'?'Public':'Calendar default')+'. To change this setting, choose This date and later dates or Every date in the series. Some repeating schedules must be edited in Google Calendar.'
+  : 'Visibility applies to '+(e.isRecurring && state.scope==='following'?'this date and later dates':e.isRecurring?'every date in the series':'this event')+'. Private events stay in Google Calendar but will not appear on the website after its next update.';
  customPopulate(e.customRepeat);repeatPanel();
- $('repeatHint').textContent=e.repeat==='keep'?'Complex recurrence preserved unless deliberately changed.':'Weekly and monthly patterns supported.';
- $('categoryHint').textContent=e.categorySource==='suggested'?'Suggested from title; choose a category to save it.':'Category stored on event.';
+ $('repeatHint').textContent=e.repeat==='keep'?'This event has a custom repeat schedule. Keep existing repeat dates to preserve it.':'Choose weekly, monthly or a custom schedule.';
+ $('categoryHint').textContent=e.categorySource==='suggested'?'This category was suggested from the title. Check it before saving.':'This category is saved with the event.';
  
  adjustAllDay();preview();pending(false);state.dirty=false;state.baselineValues=futureEventValues();state.baselineHeader=state.headerImageId;showEditor('Edit event');status(linked?'Loaded from calendar. No changes saved yet.':'Preview mode. Changes cannot be saved.');
 }
