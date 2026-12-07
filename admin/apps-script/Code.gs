@@ -276,12 +276,17 @@ function editorGetEvent(id, scope) {
     const history = futureHeaderTimeline_(
       data.master.extendedProperties?.shared?.[FUTURE_HEADER_KEY]);
     const dated = activeFutureHeader_(history,date);
+    // A one-off Calendar occurrence can have its own picture before the
+    // first future-only change. Match the website's image-selection order.
+    const masterChoice = data.master.extendedProperties?.shared?.[HEADER_IMAGE_KEY] || '';
+    const selectedChoice = data.selected.extendedProperties?.shared?.[HEADER_IMAGE_KEY] || '';
+    const occurrenceOverride = selectedChoice !== masterChoice ? selectedChoice : '';
     const before = history.length ? futureHeaderBefore_(data.master,history) : event.headerImageId;
     const originalFocus = imageFocus_(
       data.selected.extendedProperties?.shared?.[IMAGE_FOCUS_KEY] ||
       data.master.extendedProperties?.shared?.[IMAGE_FOCUS_KEY]);
     event.hasPictureTimeline = history.length > 0;
-    event.effectiveHeaderImageId = dated ? dated.id : before;
+    event.effectiveHeaderImageId = dated ? dated.id : occurrenceOverride || before;
     event.effectiveImageFocus = dated ? imageFocus_(dated.focus) : originalFocus;
     event.futureImageFrom = dated?.from || '';
     event.selectedImageDate = date;
