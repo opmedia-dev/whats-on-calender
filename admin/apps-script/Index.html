@@ -669,7 +669,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
     <details class="upload-options">
      <summary>Image upload options</summary>
      <label class="check" for="optimiseUpload"><input id="optimiseUpload" type="checkbox" checked> Optimise large pictures for faster uploading</label>
-     <p class="help">Large images can be reduced to WebP before upload. HEIC, HEIF and BMP are converted for website compatibility; PDFs, documents and animated GIFs are unchanged.</p>
+     <p class="help">Large images can be reduced to WebP before upload. HEIC, HEIF and BMP are converted for website compatibility; PDFs, documents and animated GIFs are unchanged. This never alters your original image.</p>
     </details>
     <div class="upload-actions">
      <p class="help">Use <strong>Save event</strong> below to save changes and upload your selected file together.</p>
@@ -1050,9 +1050,10 @@ function resetDraftImage(){
 // Reduce bytes sent through Apps Script while preserving the original local file.
 async function optimiseUpload(){
  await prepareImageUpload($('uploadAttachment'),$('optimiseUpload').checked);
- if($('uploadAttachment').files[0]){
+ const prepared=$('uploadAttachment').files[0];
+ if(prepared){
   if(state.draftImageUrl)URL.revokeObjectURL(state.draftImageUrl);
-  state.draftImageUrl=URL.createObjectURL($('uploadAttachment').files[0]);
+  state.draftImageUrl=imageSupported(prepared)?URL.createObjectURL(prepared):'';
   refreshImagePreview();updateUploadUI();
  }
 }
@@ -1083,7 +1084,7 @@ function refreshImagePreview(){
  const images=state.attachments.filter(a=>/^image\//i.test(a.mimeType||''));
  const header=state.headerImageId==='none'?null:(images.find(a=>a.fileId&&a.fileId===state.headerImageId)||images[0]||null);
  const file=$('uploadAttachment').files[0];
- const draftImage=Boolean(file&&file.type.startsWith('image/'));
+ const draftImage=Boolean(file&&imageSupported(file));
  const draftHeader=draftImage&&$('imageRole').value==='header';
  const draftGallery=draftImage&&$('imageRole').value==='gallery';
  const img=$('previewHeaderImage');
@@ -1814,9 +1815,9 @@ $('uploadAttachment').addEventListener('change',function(){
  if(state.draftImageUrl)URL.revokeObjectURL(state.draftImageUrl);
  state.draftImageUrl='';
  const file=this.files[0];
- if(file&&file.type.startsWith('image/'))state.draftImageUrl=URL.createObjectURL(file);
- if(file&&!file.type.startsWith('image/'))$('imageRole').value='gallery';
- if(file&&file.type.startsWith('image/')&&$('imageRole').value==='header'){
+ if(file&&imageSupported(file))state.draftImageUrl=URL.createObjectURL(file);
+ if(file&&!imageSupported(file))$('imageRole').value='gallery';
+ if(file&&imageSupported(file)&&$('imageRole').value==='header'){
   if(state.focusBeforeDraft===null||state.focusBeforeDraft===undefined)state.focusBeforeDraft=state.imageFocus;
   state.imageFocus='50,50';state.dirty=true;
  }
@@ -1825,7 +1826,7 @@ $('uploadAttachment').addEventListener('change',function(){
 });
 $('imageRole').addEventListener('change',function(){
  const file=$('uploadAttachment').files[0];
- if(file&&file.type.startsWith('image/')&&this.value==='header'){
+ if(file&&imageSupported(file)&&this.value==='header'){
   if(state.focusBeforeDraft===null||state.focusBeforeDraft===undefined)state.focusBeforeDraft=state.imageFocus;
   state.imageFocus='50,50';state.dirty=true;
  }
