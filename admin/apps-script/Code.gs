@@ -57,10 +57,10 @@ function editorAccess_() {
   try {
     entry = Calendar.CalendarList.get(EDITOR_CALENDAR_ID);
   } catch (err) {
-    throw new Error('This Google account cannot access the parish calendar. Ask the calendar owner to share it with you using Make changes to events.');
+    throw new Error('This Google account can\'t open the parish calendar. Ask the calendar owner to give you permission to change events.');
   }
   if (!entry || WRITE_ROLES.indexOf(entry.accessRole) < 0) {
-    throw new Error('Your Google account does not have permission to edit this calendar.');
+    throw new Error('This Google account has viewing access only. Ask the calendar owner for permission to edit events.');
   }
   return entry;
 }
@@ -185,9 +185,9 @@ function editorListEvents(from, through) {
   editorAccess_();
   const start = isoDate_(from, 'From');
   const last = isoDate_(through, 'Through');
-  if (last < start) throw new Error('Calendar date range is invalid.');
+  if (last < start) throw new Error('The end date must be after the start date.');
   if (Date.parse(last + 'T00:00:00Z') - Date.parse(start + 'T00:00:00Z') > 93 * 86400000) {
-    throw new Error('Calendar range must be within 93 days.');
+    throw new Error('Choose a calendar view covering no more than 93 days.');
   }
   const items = [];
   let pageToken;
@@ -225,7 +225,7 @@ function fetchTarget_(id, scope) {
   if (!selected || selected.status === 'cancelled') throw new Error('Event not found.');
   const recurring = Boolean(selected.recurringEventId || (selected.recurrence && selected.recurrence.length));
   if (recurring && !['series','occurrence','following'].includes(scope)) {
-    throw new Error('Choose this occurrence, this and future, or the entire series.');
+    throw new Error('Choose whether to change this date, this date onwards, or every date in the series.');
   }
   const seriesId = selected.recurringEventId || selected.id;
   const target = scope === 'series' && selected.recurringEventId
@@ -241,7 +241,7 @@ function editorGetEvent(id, scope) {
   editorAccess_();
   const data = fetchTarget_(id, scope || 'occurrence');
   if (data.target?.extendedProperties?.shared?.[MONTHLY_NOTICE_KEY] === 'true') {
-    throw new Error('This is a monthly poster. Please use the Monthly What’s On manager instead.');
+    throw new Error('This is a monthly poster. Open Monthly poster to make changes.');
   }
   // When the user chooses "All events in the series", the Calendar API
   // returns the master whose start can be years before the clicked occurrence.
@@ -293,14 +293,14 @@ function buildRecurrence_(form, repeat, startDate, allDay) {
     count = Number(custom.count);
     until = String(custom.until || '');
     if (!['DAILY','WEEKLY','MONTHLY','YEARLY'].includes(unit)) throw new Error('Choose a valid repeat frequency.');
-    if (!Number.isInteger(interval) || interval < 1 || interval > 99) throw new Error('Repeat interval must be from 1 to 99.');
+    if (!Number.isInteger(interval) || interval < 1 || interval > 99) throw new Error('Enter a repeat interval between 1 and 99.');
     if (unit === 'WEEKLY') {
-      if (!days.length) throw new Error('Choose at least one weekday for a custom weekly repeat.');
+      if (!days.length) throw new Error('Select at least one day of the week.');
       if (days.length > 7 || new Set(days).size !== days.length ||
           days.some(day => !['MO','TU','WE','TH','FR','SA','SU'].includes(day))) {
-        throw new Error('Select valid, distinct weekdays.');
+        throw new Error('Select each weekday only once.');
       }
-    } else if (days.length) throw new Error('Weekdays can only be set for weekly repeats.');
+    } else if (days.length) throw new Error('Choose Weekly to select particular weekdays.');
     if (!['never','count','until'].includes(ends)) throw new Error('Choose a valid repeat ending.');
   } else throw new Error('Invalid recurrence.');
   const daysOfWeek = ['SU','MO','TU','WE','TH','FR','SA'];
@@ -311,11 +311,11 @@ function buildRecurrence_(form, repeat, startDate, allDay) {
   if (interval > 1) rule += ';INTERVAL=' + interval;
   if (unit === 'WEEKLY') rule += ';BYDAY=' + days.join(',');
   if (ends === 'count') {
-    if (!Number.isInteger(count) || count < 1 || count > 999) throw new Error('Repeat count must be from 1 to 999.');
+    if (!Number.isInteger(count) || count < 1 || count > 999) throw new Error('Enter a number of occurrences between 1 and 999.');
     rule += ';COUNT=' + count;
   } else if (ends === 'until') {
     const date = isoDate_(until, 'Repeat until');
-    if (date < startDate) throw new Error('Repeat end must not precede event start.');
+    if (date < startDate) throw new Error('The repeating event can\'t end before it begins.');
     const compact = date.replace(/-/g, '');
     rule += ';UNTIL=' + (allDay ? compact : compact + 'T235959Z');
   }
@@ -325,22 +325,22 @@ function buildRecurrence_(form, repeat, startDate, allDay) {
 function normalise_(form) {
   if (!form || typeof form !== 'object') throw new Error('Event details required.');
   const title = String(form.title || '').trim();
-  if (!title || title.length > 180) throw new Error('Enter an event title (maximum 180 characters).');
+  if (!title || title.length > 180) throw new Error('Enter a title of 180 characters or fewer.');
   const startDate = isoDate_(form.startDate, 'Start date');
   const endDate = isoDate_(form.endDate || startDate, 'End date');
-  if (endDate < startDate) throw new Error('End date must not be before the start date.');
+  if (endDate < startDate) throw new Error('The end date must be on or after the start date.');
   const allDay = form.allDay === true;
   const startTime = clock_(form.startTime || '09:00', 'Start time');
   const endTime = clock_(form.endTime || '10:00', 'End time');
   if (!allDay && endDate === startDate && endTime <= startTime) {
-    throw new Error('End time must be after the start time.');
+    throw new Error('The event must finish after it starts.');
   }
   const repeat = String(form.repeat || 'none');
   if (['none', 'weekly', 'monthly', 'custom', 'keep'].indexOf(repeat) < 0) throw new Error('Invalid recurrence.');
   const description = String(form.description || '');
-  if (description.length > 30000) throw new Error('Description is too long.');
+  if (description.length > 30000) throw new Error('The description must be under 30,000 characters.');
   const location = String(form.location || '').trim();
-  if (location.length > 1000) throw new Error('Location is too long.');
+  if (location.length > 1000) throw new Error('The location must be under 1,000 characters.');
   const start = allDay
     ? { date: startDate }
     : { dateTime: startDate + 'T' + startTime + ':00', timeZone: EDITOR_ZONE };
@@ -349,10 +349,10 @@ function normalise_(form) {
     : { dateTime: endDate + 'T' + endTime + ':00', timeZone: EDITOR_ZONE };
   const monthlyNotice = form.monthlyNotice === true;
   if (monthlyNotice && (repeat !== 'none' || !allDay || !/^\d{4}-\d{2}-01$/.test(startDate) || startDate !== endDate)) {
-    throw new Error('Monthly notices must be all-day, non-repeating entries on the first day of their month.');
+    throw new Error('A monthly poster must be an all-day entry on the first day of its month. It cannot repeat.');
   }
   const visibility = String(form.visibility || 'default');
-  if (monthlyNotice && visibility === 'private') throw new Error('The monthly notice must be publicly visible to the website publisher.');
+  if (monthlyNotice && visibility === 'private') throw new Error('Monthly posters must be public to appear on the website.');
   if (!['default','public','private'].includes(visibility)) throw new Error('Select a valid visibility.');
   const body = {
     summary: title, location, start, end, visibility,
@@ -377,23 +377,23 @@ function normalise_(form) {
 // existing detached future exceptions rather than silently discard them.
 function followingPlan_(record) {
   if (!record.selected.recurringEventId || !record.master?.recurrence?.length) {
-    throw new Error('Select an occurrence within a repeating series for this and future.');
+    throw new Error('Open a dated occurrence of the repeating event, then choose This date and later dates.');
   }
   const master = record.master, selected = record.selected;
   const ruleLines = master.recurrence;
   if (ruleLines.length !== 1 || !/^RRULE:/i.test(ruleLines[0])) {
-    throw new Error('This recurring series has advanced date exceptions. Edit it in Google Calendar to avoid losing dates.');
+    throw new Error('This repeating event has special dates or cancellations. To change its details from this date onwards, use Google Calendar so those changes are kept. You can still change just its picture here.');
   }
   const raw = ruleLines[0], parts = Object.fromEntries(raw.slice(6).split(';').map(item => item.split('=')));
   if (!['DAILY','WEEKLY','MONTHLY','YEARLY'].includes(parts.FREQ) ||
       Object.keys(parts).some(k => !['FREQ','INTERVAL','BYDAY','COUNT','UNTIL'].includes(k)) ||
       (parts.BYDAY && (parts.FREQ !== 'WEEKLY' || !/^(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*$/.test(parts.BYDAY))) ||
       (parts.COUNT && parts.UNTIL)) {
-    throw new Error('This recurring pattern is too complex to split safely. Use Google Calendar.');
+    throw new Error('This repeating event has a schedule that this editor can\'t safely split. Use Google Calendar to change its details from this date onwards.');
   }
   const original = selected.originalStartTime || selected.start;
   const pivot = original?.dateTime || original?.date;
-  if (!pivot) throw new Error('The selected recurrence has no original start time.');
+  if (!pivot) throw new Error('This occurrence has no original start time in Google Calendar. Open it there to make changes.');
   const allDay = Boolean(original.date);
   const startMs = new Date(allDay ? pivot + 'T12:00:00Z' : pivot).getTime();
   if (!Number.isFinite(startMs)) throw new Error('Invalid recurrence start time.');
@@ -403,7 +403,7 @@ function followingPlan_(record) {
   // A rescheduled exception changes the start independently of the rule.
   if (JSON.stringify(selected.start) !== JSON.stringify(original) &&
       (selected.start?.date || selected.start?.dateTime) !== pivot) {
-    throw new Error('This occurrence was moved from its scheduled date. Split the series in Google Calendar.');
+    throw new Error('This occurrence was moved to another date. Use Google Calendar to change this and later events without losing the move.');
   }
   const first = startMs === firstMs;
   if (!first) {
@@ -415,10 +415,10 @@ function followingPlan_(record) {
         timeMin: new Date(startMs - 1000).toISOString(), maxResults: 250, pageToken: token,
       });
       if ((response.items || []).some(e => e.recurringEventId === master.id)) {
-        throw new Error('Future dates contain individual exceptions/cancellations. Edit this split in Google Calendar to preserve them.');
+        throw new Error('Some later dates have been changed or cancelled. Use Google Calendar to change this and later events without losing those exceptions.');
       }
       token = response.nextPageToken;
-      if (++pages >= 12 && token) throw new Error('Too many events to verify a safe series split.');
+      if (++pages >= 12 && token) throw new Error('This series has too many dates for the editor to check safely. Make the change in Google Calendar.');
     } while (token);
   }
   let beforeCount = 0;
@@ -431,10 +431,10 @@ function followingPlan_(record) {
       });
       beforeCount += (response.items || []).length;
       token = response.nextPageToken;
-      if (++pages >= 12 && token) throw new Error('Too many prior occurrences for a safe count-based split.');
+      if (++pages >= 12 && token) throw new Error('This repeating event has too many earlier dates to split safely here. Use Google Calendar.');
     } while (token);
     if (!beforeCount || beforeCount >= Number(parts.COUNT)) {
-      throw new Error('Could not determine the remaining recurrence count safely.');
+      throw new Error('The editor couldn\'t count the remaining dates. Use Google Calendar to make this change.');
     }
   }
   const ending = allDay
@@ -456,7 +456,7 @@ function splitFollowing_(record, parsed, form) {
     return { saved:true, id:updated.id, revision:updated.etag || '', status:'updated-series', scope:'series' };
   }
   if (parsed.repeat === 'none' || (parsed.body.recurrence && !parsed.body.recurrence.length)) {
-    throw new Error('Future occurrences must keep a repeat pattern. To stop repeating, edit the entire series instead.');
+    throw new Error('The later dates must still repeat. To stop the series, edit Every date in the series.');
   }
   const master = plan.master;
   // Explicitly carry over title, description, attachments, and calendar fields:
@@ -512,10 +512,10 @@ function editorSaveEvent(form) {
     const scope = String(form.editScope || '');
     const record = fetchTarget_(form.id, scope);
     if (record.target?.extendedProperties?.shared?.[MONTHLY_NOTICE_KEY] === 'true') {
-      throw new Error('Use the Monthly What’s On manager to replace a monthly poster.');
+      throw new Error('Use Monthly poster to replace this month\'s poster.');
     }
     if (form.revision !== record.target.etag) {
-      throw new Error('This event changed in Google Calendar. Reload it before saving to avoid overwriting another editor.');
+      throw new Error('Someone has changed this event in Google Calendar. Reload it before saving your changes.');
     }
     if (scope === 'series' && record.selected.recurringEventId) {
       // Dates displayed in the editor refer to the selected occurrence, not
@@ -524,7 +524,7 @@ function editorSaveEvent(form) {
       const selectedContext = localEvent_(record.selected, record.master);
       if (String(form.startDate) !== selectedContext.startDate ||
           String(form.endDate) !== selectedContext.endDate) {
-        throw new Error('The selected occurrence date is a reference only for All events in the series. Reload this event; use Google Calendar to move the series to another date.');
+        throw new Error('This date is shown so you know which event you opened. It won\'t move the whole series. To change the series start date, use Google Calendar.');
       }
       const anchor = localEvent_(record.master);
       parsed.body.start = form.allDay
@@ -540,7 +540,7 @@ function editorSaveEvent(form) {
     if (headerChoice && headerChoice !== 'none') {
       const match = [...(record.target.attachments || []), ...(record.master?.attachments || [])].find(a =>
         a.fileId === headerChoice && /^image\//i.test(a.mimeType || ''));
-      if (!match) throw new Error('The selected header image is not attached to this event. Reload and choose again.');
+      if (!match) throw new Error('That picture isn\'t attached to this event. Reload it and choose a picture from this event\'s files.');
     }
     const existingShared = Object.assign({}, record.master?.extendedProperties?.shared || {},
       record.target.extendedProperties?.shared || {});
@@ -555,7 +555,7 @@ function editorSaveEvent(form) {
       // Reject a narrower privacy change rather than silently affect the whole series.
       const previousVisibility = record.master?.visibility || record.target.visibility || 'default';
       if (parsed.body.visibility !== previousVisibility) {
-        throw new Error('Privacy cannot be changed for just one recurring occurrence. Choose This event and future events or All events in the series.');
+        throw new Error('Privacy applies to the repeating series. Choose This date and later dates, or Every date in the series, to change it.');
       }
       delete parsed.body.visibility;
       // Instance exceptions cannot alter recurring masters.
@@ -589,23 +589,23 @@ function attachmentsFor_(event) {
 function editorUploadFile(form) {
   editorAccess_();
   if (!EDITOR_UPLOAD_FOLDER_ID) {
-    throw new Error('Parish upload folder is not configured yet. Ask the administrator to complete Drive setup.');
+    throw new Error('File uploads aren\'t set up yet. Ask the parish website administrator.');
   }
-  if (!form || !form.eventId || !form.attachment) throw new Error('Select an event and a file first.');
+  if (!form || !form.eventId || !form.attachment) throw new Error('Open an event and choose a file to upload.');
   const id = String(form.eventId);
   const scope = String(form.editScope || 'occurrence');
   const blob = form.attachment;
   const name = String(blob.getName() || '').trim().replace(/[\\\/\u0000-\u001f]/g, '_').slice(0, 170);
   const mimeType = String(blob.getContentType() || '').toLowerCase();
   const bytes = blob.getBytes().length;
-  if (!name) throw new Error('Attachment needs a filename.');
-  if (!ACCEPTED_UPLOAD_TYPES.includes(mimeType)) throw new Error('This file type is not supported for event attachments.');
+  if (!name) throw new Error('Choose a file with a name.');
+  if (!ACCEPTED_UPLOAD_TYPES.includes(mimeType)) throw new Error('This file type can\'t be uploaded. Try a JPG, PNG, WebP, PDF, Word or Excel file.');
   // The normal editor converts these sources to WebP before calling this API.
   // Reject direct raw uploads: the public publisher cannot decode HEIC/HEIF.
   if (IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION.includes(mimeType)) {
-    throw new Error('Convert this image to WebP using the Event Manager before uploading.');
+    throw new Error('This picture must be converted to WebP first. Choose the file again in the Event Manager.');
   }
-  if (!bytes || bytes > MAX_EVENT_UPLOAD_BYTES) throw new Error('Attachments must be smaller than 8 MB.');
+  if (!bytes || bytes > MAX_EVENT_UPLOAD_BYTES) throw new Error('Choose a file smaller than 8 MB.');
   let role = String(form.imageRole || 'gallery');
   if (!['header', 'gallery'].includes(role)) throw new Error('Invalid image placement.');
 
@@ -622,12 +622,12 @@ function editorUploadFile(form) {
       // field in Google Calendar. Monthly publishing picks the newest attachment.
       role = 'gallery';
     } else if (role === 'header' && !mimeType.startsWith('image/')) {
-      throw new Error('Only an image can be used as the header.');
+      throw new Error('The main picture must be an image. Add documents as attachments instead.');
     }
     const existing = attachmentsFor_(record.target).map(a => ({
       fileUrl: a.fileUrl, title: a.title, mimeType: a.mimeType,
     })); // The read-only Google fileId is deliberately omitted from writes.
-    if (existing.length >= 25) throw new Error('Google Calendar allows at most 25 attachments per event.');
+    if (existing.length >= 25) throw new Error('Google Calendar allows up to 25 files per event. Remove an existing attachment before uploading another.');
     // Drive.Files.create validates access to the destination folder itself;
     // avoid an extra synchronous Drive API request for every upload.
     const file = Drive.Files.create({
@@ -664,57 +664,57 @@ function futureHeaderTimeline_(value) {
   if (!value) return [];
   let entries;
   try { entries = JSON.parse(value); } catch (_) {
-    throw new Error('Existing future-image history is invalid. Do not overwrite it; ask an administrator to inspect the event.');
+    throw new Error('The saved picture dates for this event can\'t be read. No changes have been made. Ask the parish website administrator to check them.');
   }
   if (!Array.isArray(entries) || entries.length > 10 || entries.some(e =>
       !e || typeof e.from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.from) ||
       typeof e.id !== 'string' || !/^[A-Za-z0-9_-]{10,}$/.test(e.id) ||
       (e.focus !== undefined && !/^\d{1,3},\d{1,3}$/.test(e.focus)))) {
-    throw new Error('Existing future-image history is invalid. Please ask an administrator to inspect it.');
+    throw new Error('The saved picture dates for this event can\'t be read. Ask the parish website administrator to check them.');
   }
   return entries;
 }
 
 function editorUploadFutureHeader(form) {
   editorAccess_();
-  if (!EDITOR_UPLOAD_FOLDER_ID) throw new Error('Parish upload folder is not configured.');
+  if (!EDITOR_UPLOAD_FOLDER_ID) throw new Error('File uploads aren\'t set up yet. Ask the parish website administrator.');
   if (!form || form.editScope !== 'following' || !form.eventId || !form.attachment ||
       form.imageRole !== 'header') {
-    throw new Error('Choose a recurring event, This event and future events, and an event header image.');
+    throw new Error('Open a repeating event, choose This date and later dates, then select a main picture.');
   }
   const blob = form.attachment;
   const mimeType = String(blob.getContentType() || '').toLowerCase();
   const name = String(blob.getName() || '').trim().replace(/[\\\/\u0000-\u001f]/g, '_').slice(0, 170);
   const bytes = blob.getBytes().length;
   if (!name || !ACCEPTED_IMAGE_TYPES.includes(mimeType) || mimeType === 'image/svg+xml') {
-    throw new Error('Choose a supported raster image as the future event header.');
+    throw new Error('Choose a JPG, PNG, WebP or another supported picture for the main event image.');
   }
   if (IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION.includes(mimeType)) {
-    throw new Error('Convert this image to WebP in the Event Manager before uploading.');
+    throw new Error('This picture must be converted to WebP. Choose it again in the Event Manager.');
   }
-  if (!bytes || bytes > MAX_EVENT_UPLOAD_BYTES) throw new Error('Image must be under 8 MB.');
+  if (!bytes || bytes > MAX_EVENT_UPLOAD_BYTES) throw new Error('Choose a picture smaller than 8 MB.');
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) throw new Error('Another calendar update is in progress. Try again.');
   try {
     const record = fetchTarget_(String(form.eventId),'following');
     if (!record.selected.recurringEventId || !record.master) {
-      throw new Error('Select a dated occurrence within an existing repeating event.');
+      throw new Error('Open a particular date of the repeating event before choosing the new picture.');
     }
     if (String(form.eventRevision || '') !== String(record.selected.etag || '')) {
-      throw new Error('This occurrence changed since it was loaded. Reload before uploading.');
+      throw new Error('This event has changed since you opened it. Reload it before uploading your picture.');
     }
-    if (record.master.status === 'cancelled') throw new Error('Recurring series is cancelled.');
+    if (record.master.status === 'cancelled') throw new Error('This repeating event has been cancelled. It can\'t be updated.');
     const from = record.selected.start?.date ||
       (record.selected.start?.dateTime && localDate_(record.selected.start.dateTime));
     isoDate_(from,'Effective date');
     const oldAttachments = attachmentsFor_(record.master).map(a => ({
       fileUrl:a.fileUrl,title:a.title,mimeType:a.mimeType,
     }));
-    if (oldAttachments.length >= 25) throw new Error('This event has reached the Calendar 25-attachment limit.');
+    if (oldAttachments.length >= 25) throw new Error('This repeating event already has 25 files. Remove an attachment before adding another.');
     const shared = Object.assign({},record.master.extendedProperties?.shared || {});
     const history = futureHeaderTimeline_(shared[FUTURE_HEADER_KEY]);
     if (!history.some(e => e.from === from) && history.length >= 10) {
-      throw new Error('This event has reached its future-image history limit.');
+      throw new Error('This event already has 10 scheduled picture changes. Ask the website administrator to review the older pictures before adding more.');
     }
     const file = Drive.Files.create({
       name, mimeType, parents:[EDITOR_UPLOAD_FOLDER_ID],
@@ -725,7 +725,7 @@ function editorUploadFutureHeader(form) {
       .sort((a,b) => a.from.localeCompare(b.from));
     const serialised = JSON.stringify(next);
     if (serialised.length > 1000) {
-      throw new Error('Future-image history would exceed Calendar storage limits. Ask an administrator to archive older artwork.');
+      throw new Error('This event has too many saved picture changes for Google Calendar. Ask the website administrator to review them.');
     }
     const attachment = {
       fileUrl:file.webViewLink || 'https://drive.google.com/file/d/'+encodeURIComponent(file.id)+'/view',
@@ -745,7 +745,7 @@ function editorRemoveAttachment(id, scope, revision, attachmentKey) {
   editorAccess_();
   const editScope = String(scope || 'occurrence');
   if (editScope === 'following') {
-    throw new Error('To remove an attachment from this and future events only, first save a separate future series, then remove the file from that new series.');
+    throw new Error('The editor can\'t remove a file from only the later dates of a repeating series. Make that change in Google Calendar first.');
   }
   if (!['occurrence','series'].includes(editScope)) throw new Error('Select an editing scope first.');
   const key = String(attachmentKey || '').trim();
@@ -762,9 +762,9 @@ function editorRemoveAttachment(id, scope, revision, attachmentKey) {
     if (!attachment) {
       const inherited = (record.master?.attachments || []).some(a => (a.fileId || a.fileUrl) === key);
       if (inherited && editScope === 'occurrence') {
-        throw new Error('This attachment is inherited from the recurring series. Choose All events in the series to remove it.');
+        throw new Error('This file belongs to the whole repeating series. Choose Every date in the series to remove it.');
       }
-      throw new Error('This file is not attached to the selected event. Reload the editor.');
+      throw new Error('That file is no longer attached to this event. Reload the event to see its current files.');
     }
     const remaining = original.filter(a => (a.fileId || a.fileUrl) !== key);
     const changes = { attachments: remaining.map(a => ({
@@ -880,28 +880,28 @@ function editorGetMonthlyPoster(requestedMonth) {
 
 function editorSaveMonthlyPoster(form) {
   editorAccess_();
-  if (!EDITOR_UPLOAD_FOLDER_ID) throw new Error('The parish poster upload folder is not configured.');
-  if (!form || !form.attachment) throw new Error('Choose an image or PDF document to upload.');
+  if (!EDITOR_UPLOAD_FOLDER_ID) throw new Error('Monthly poster uploads aren\'t set up yet. Ask the parish website administrator.');
+  if (!form || !form.attachment) throw new Error('Choose a picture or PDF to upload.');
   const month = monthlyPosterMonth_(form.month);
   const blob = form.attachment;
   const mime = String(blob.getContentType() || '').toLowerCase();
   if (!ACCEPTED_IMAGE_TYPES.includes(mime) && mime !== 'application/pdf') {
-    throw new Error('Please choose a supported image or PDF document.');
+    throw new Error('Choose a JPG, PNG, WebP or another supported picture, or a PDF.');
   }
   if (IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION.includes(mime)) {
     throw new Error('Convert this image to WebP using the Event Manager before uploading.');
   }
   const name = String(blob.getName() || '').trim().replace(/[\\\/\u0000-\u001f]/g, '_').slice(0, 170);
-  if (!name) throw new Error('The poster needs a filename.');
+  if (!name) throw new Error('Choose a poster file with a name.');
   const bytes = blob.getBytes().length;
-  if (!bytes || bytes > MAX_EVENT_UPLOAD_BYTES) throw new Error('The poster must be under 8 MB.');
+  if (!bytes || bytes > MAX_EVENT_UPLOAD_BYTES) throw new Error('Choose a poster smaller than 8 MB.');
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) throw new Error('Another update is in progress. Please try again.');
   try {
     const existing = monthlyPosterRecord_(month);
     const revision = String(form.revision || '');
     if ((existing?.etag || '') !== revision) {
-      throw new Error('This month’s poster has changed since you opened it. Reload before replacing it.');
+      throw new Error('Someone has replaced this month\'s poster. Reload it before uploading another.');
     }
     // Both operations run inside one backend request. Only the newly uploaded
     // file is attached; older Drive files remain intact for historical safety.
@@ -956,7 +956,7 @@ function editorDeleteMonthlyPoster(requestedMonth, revision) {
     const existing = monthlyPosterRecord_(month);
     if (!existing) return { removed: true, month };
     if (existing.etag !== revision) {
-      throw new Error('This month’s poster has changed. Reload before removing it.');
+      throw new Error('This month\'s poster has changed. Reload it before removing it.');
     }
     Calendar.Events.remove(EDITOR_CALENDAR_ID, existing.id, { sendUpdates: 'none' });
     // Unlink rather than delete the historical file in Drive.
