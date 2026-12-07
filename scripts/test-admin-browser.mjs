@@ -527,7 +527,7 @@ try {
     await savePage.locator('#save').click();
     await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
     assert.match(await savePage.locator('#appConfirmMessage').textContent(),
-      scope==='series'?/all occurrences in the series/:/from the selected date onward/);
+      scope==='series'?/every date in the series, including earlier ones/:/Earlier dates keep their existing picture/);
     // Only one confirmation must be required to save and attach the image.
     await savePage.locator('#appConfirmYes').click();
     await savePage.locator('#editorDialog').waitFor({state:'hidden',timeout:12000});
