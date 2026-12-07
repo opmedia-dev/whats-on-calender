@@ -484,6 +484,17 @@ try {
             scope:value.editScope==='following'?'series':value.editScope,
             revision:'new-etag'});
         },
+        editorUploadFutureHeader: (form)=>{
+          const image=form.querySelector('[name="attachment"]').files[0];
+          window.__saveUploadCalls.push({kind:'future-header',
+            eventId:form.querySelector('[name="eventId"]').value,
+            scope:form.querySelector('[name="editScope"]').value,
+            revision:form.querySelector('[name="eventRevision"]').value,
+            focus:form.querySelector('[name="imageFocus"]').value,
+            name:image?.name,type:image?.type});
+          if(!image)failure(new Error('Future header file missing'));
+          else success({uploaded:true,effectiveFrom:date,eventId:'weekly-master'});
+        },
         editorUploadFile: (form)=>{
           const image=form.querySelector('[name="attachment"]').files[0];
           window.__saveUploadCalls.push({kind:'upload',
@@ -516,18 +527,28 @@ try {
     await savePage.locator('#save').click();
     await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
     assert.match(await savePage.locator('#appConfirmMessage').textContent(),
-      scope==='series'?/all occurrences in the series/:/future events/);
+      scope==='series'?/all occurrences in the series/:/without changing the repeating schedule/);
     // Only one confirmation must be required to save and attach the image.
     await savePage.locator('#appConfirmYes').click();
     await savePage.locator('#editorDialog').waitFor({state:'hidden',timeout:12000});
     const calls=await savePage.evaluate(()=>window.__saveUploadCalls.splice(0));
-    assert.deepEqual(calls.map(c=>c.kind),['save','upload'],
-      scope+' must complete BOTH Calendar save and file upload');
-    assert.equal(calls[0].scope,scope);
-    assert.equal(calls[1].eventId,scope==='series'?'weekly-master':'new-future-series');
-    assert.equal(calls[1].scope,'series');
-    assert.equal(calls[1].type,'image/png');
-    assert.equal(calls[1].name,'weekly-poster.png');
+    if(scope==='following'){
+      assert.deepEqual(calls.map(c=>c.kind),['future-header'],
+        'future-only picture must NOT split the calendar recurrence');
+      assert.equal(calls[0].eventId,'weekly-save-instance');
+      assert.equal(calls[0].scope,'following');
+      assert.equal(calls[0].revision,'etag');
+      assert.equal(calls[0].focus,'50,50');
+      assert.equal(calls[0].type,'image/png');
+    } else {
+      assert.deepEqual(calls.map(c=>c.kind),['save','upload'],
+        'whole-series save must complete Calendar save followed by file upload');
+      assert.equal(calls[0].scope,'series');
+      assert.equal(calls[1].eventId,'weekly-master');
+      assert.equal(calls[1].scope,'series');
+      assert.equal(calls[1].type,'image/png');
+      assert.equal(calls[1].name,'weekly-poster.png');
+    }
   }
   await savePage.close();
 
