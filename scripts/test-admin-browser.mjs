@@ -83,6 +83,24 @@ try {
   await page.screenshot({path:'ui-review/monthly-poster-desktop.png'});
   await page.setViewportSize({width:420,height:860});
   await page.screenshot({path:'ui-review/monthly-poster-mobile.png'});
+  // All common raster formats should work in the monthly manager, not only PNG.
+  const jpegPoster=await sharp(samplePoster).jpeg().toBuffer();
+  await page.locator('#monthlyFile').setInputFiles({
+    name:'december-poster.jpg',mimeType:'image/jpeg',buffer:jpegPoster,
+  });
+  assert.equal(await page.locator('#monthlyPreviewImage').isVisible(),true);
+  assert.match(await page.locator('#monthlyFileName').textContent(),/december-poster\\.jpg/);
+  const webpPoster=await sharp(samplePoster).webp().toBuffer();
+  await page.locator('#monthlyFile').setInputFiles({
+    name:'december-poster.webp',mimeType:'image/webp',buffer:webpPoster,
+  });
+  assert.equal(await page.locator('#monthlyPreviewImage').isVisible(),true);
+  await page.locator('#monthlyFile').setInputFiles({
+    name:'unsafe.svg',mimeType:'image/svg+xml',buffer:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+  });
+  assert.equal(await page.locator('#monthlyFile').evaluate(el=>el.files.length),0,
+    'active SVG content cannot be submitted as a public poster');
+  assert.match(await page.locator('#monthlyStatus').textContent(),/supported image or PDF/);
   await page.locator('#monthlyFile').setInputFiles([]);
   await page.locator('#monthlyCancel').click();
   assert.equal(await page.locator('#monthlyDialog').isVisible(),false);
