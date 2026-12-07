@@ -12,6 +12,9 @@ const EDITOR_CALENDAR_ID = 'c_d30f3ffb0daab410095d7c8446d61248b0f80e4925fe7599e3
 const EDITOR_ZONE = 'Europe/London';
 const CATEGORY_KEY = 'woCategory';
 const HEADER_IMAGE_KEY = 'woHeaderImageId';
+// A bounded list of future-effective header images on the recurring master.
+// Stored separately from the RRULE so date exceptions/cancellations are safe.
+const FUTURE_HEADER_KEY = 'woHeaderTimeline';
 const IMAGE_FOCUS_KEY = 'woImageFocus';
 const FEATURED_KEY = 'woFeatured';
 const MONTHLY_NOTICE_KEY = 'woMonthlyNotice';
@@ -651,6 +654,88 @@ function editorUploadFile(form) {
     const updated = Calendar.Events.patch(changes,
       EDITOR_CALENDAR_ID, record.target.id, { sendUpdates: 'none', supportsAttachments: true });
     return { uploaded: true, name: attachment.title, eventId: updated.id, attachmentCount: existing.length + 1 };
+  } finally { lock.releaseLock(); }
+}
+
+// Only the artwork changes; this never splits or rewrites recurrence rules.
+// A schedule entry applies to occurrences whose visible UK date is on/after
+// its start date. Multiple entries allow replacing a future poster again later.
+function futureHeaderTimeline_(value) {
+  if (!value) return [];
+  let entries;
+  try { entries = JSON.parse(value); } catch (_) {
+    throw new Error('Existing future-image history is invalid. Do not overwrite it; ask an administrator to inspect the event.');
+  }
+  if (!Array.isArray(entries) || entries.length > 10 || entries.some(e =>
+      !e || typeof e.from !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(e.from) ||
+      typeof e.id !== 'string' || !/^[A-Za-z0-9_-]{10,}$/.test(e.id) ||
+      (e.focus !== undefined && !/^\\d{1,3},\\d{1,3}$/.test(e.focus)))) {
+    throw new Error('Existing future-image history is invalid. Please ask an administrator to inspect it.');
+  }
+  return entries;
+}
+
+function editorUploadFutureHeader(form) {
+  editorAccess_();
+  if (!EDITOR_UPLOAD_FOLDER_ID) throw new Error('Parish upload folder is not configured.');
+  if (!form || form.editScope !== 'following' || !form.eventId || !form.attachment ||
+      form.imageRole !== 'header') {
+    throw new Error('Choose a recurring event, This event and future events, and an event header image.');
+  }
+  const blob = form.attachment;
+  const mimeType = String(blob.getContentType() || '').toLowerCase();
+  const name = String(blob.getName() || '').trim().replace(/[\\\\/\\u0000-\\u001f]/g,'_').slice(0,170);
+  const bytes = blob.getBytes().length;
+  if (!name || !ACCEPTED_IMAGE_TYPES.includes(mimeType) || mimeType === 'image/svg+xml') {
+    throw new Error('Choose a supported raster image as the future event header.');
+  }
+  if (IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION.includes(mimeType)) {
+    throw new Error('Convert this image to WebP in the Event Manager before uploading.');
+  }
+  if (!bytes || bytes > MAX_EVENT_UPLOAD_BYTES) throw new Error('Image must be under 8 MB.');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('Another calendar update is in progress. Try again.');
+  try {
+    const record = fetchTarget_(String(form.eventId),'following');
+    if (!record.selected.recurringEventId || !record.master) {
+      throw new Error('Select a dated occurrence within an existing repeating event.');
+    }
+    if (String(form.eventRevision || '') !== String(record.selected.etag || '')) {
+      throw new Error('This occurrence changed since it was loaded. Reload before uploading.');
+    }
+    if (record.master.status === 'cancelled') throw new Error('Recurring series is cancelled.');
+    const from = record.selected.start?.date ||
+      (record.selected.start?.dateTime && localDate_(record.selected.start.dateTime));
+    isoDate_(from,'Effective date');
+    const oldAttachments = attachmentsFor_(record.master).map(a => ({
+      fileUrl:a.fileUrl,title:a.title,mimeType:a.mimeType,
+    }));
+    if (oldAttachments.length >= 25) throw new Error('This event has reached the Calendar 25-attachment limit.');
+    const shared = Object.assign({},record.master.extendedProperties?.shared || {});
+    const history = futureHeaderTimeline_(shared[FUTURE_HEADER_KEY]);
+    if (!history.some(e => e.from === from) && history.length >= 10) {
+      throw new Error('This event has reached its future-image history limit.');
+    }
+    const file = Drive.Files.create({
+      name, mimeType, parents:[EDITOR_UPLOAD_FOLDER_ID],
+    },blob,{fields:'id,name,mimeType,webViewLink'});
+    Drive.Permissions.create({role:'reader',type:'anyone'},file.id,{fields:'id'});
+    const newEntry = {from,id:file.id,focus:imageFocus_(form.imageFocus)};
+    const next = history.filter(e => e.from !== from).concat([newEntry])
+      .sort((a,b) => a.from.localeCompare(b.from));
+    const serialised = JSON.stringify(next);
+    if (serialised.length > 1000) {
+      throw new Error('Future-image history would exceed Calendar storage limits. Ask an administrator to archive older artwork.');
+    }
+    const attachment = {
+      fileUrl:file.webViewLink || 'https://drive.google.com/file/d/'+encodeURIComponent(file.id)+'/view',
+      title:file.name || name,mimeType:file.mimeType || mimeType,
+    };
+    Calendar.Events.patch({
+      attachments:oldAttachments.concat([attachment]),
+      extendedProperties:{shared:Object.assign(shared,{[FUTURE_HEADER_KEY]:serialised})},
+    },EDITOR_CALENDAR_ID,record.master.id,{sendUpdates:'none',supportsAttachments:true});
+    return {uploaded:true,effectiveFrom:from,eventId:record.master.id,fileId:file.id};
   } finally { lock.releaseLock(); }
 }
 
