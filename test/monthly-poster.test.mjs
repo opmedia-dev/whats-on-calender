@@ -66,7 +66,7 @@ test('monthly poster is published separately and excluded from ordinary public c
  assert.match(sync,/e\.start\?\.date === month \+ '-01'/);
  assert.match(sync,/imageSource\.mimeType|mimeType: imageSource\.mimeType/);
 });
-test('editor enforces monthly notice date and format, keeping public visibility',()=>{
+test('editor enforces monthly notice date and safe raster/PDF formats, keeping public visibility',()=>{
  const env=vm.createContext({Utilities:{formatDate:(date,zone,format)=>new Date(date).toISOString().slice(0,10)}});
  vm.runInContext(backend,env);
  const form={title:"What's On this Month",category:'general',startDate:'2026-11-01',endDate:'2026-11-01',
@@ -89,7 +89,8 @@ test('editor enforces monthly notice date and format, keeping public visibility'
  assert.match(editor,/id="monthlyPreviewImage"/);
  assert.doesNotMatch(editor,/id="monthlyNotice"/);
  assert.match(editor,/await call\('editorSaveMonthlyPoster',form\)/);
- assert.match(editor,/image\/png,application\/pdf/);
+ assert.match(editor,/image\/jpeg,image\/png,image\/webp,image\/gif/);
+ assert.match(editor,/image\/avif,image\/tiff,image\/bmp,image\/heic,image\/heif/);
  assert.match(backend,/const EDITOR_UPLOAD_FOLDER_ID = '[A-Za-z0-9_-]+';/);
 });
 test('weekly compact timetable exposes full-calendar button within the fixed hero',()=>{
@@ -166,8 +167,25 @@ test('dedicated save replaces one monthly file, preserves past months and reject
  assert.equal(actions[1].body.attachments[0].mimeType,'application/pdf');
  assert.throws(()=>context.editorSaveMonthlyPoster({
   month:'2026-11',revision:'r1',attachment:blob('late.png','image/png')}),/changed/);
+ // All supported raster formats can replace a monthly poster, not just PNG.
+ for (const [name,mime] of [
+  ['poster.jpg','image/jpeg'],['poster.webp','image/webp'],['poster.gif','image/gif'],
+  ['poster.avif','image/avif'],['poster.tiff','image/tiff'],
+ ]) {
+  const result=context.editorSaveMonthlyPoster({
+   month:'2026-11',revision:'r2',attachment:blob(name,mime)});
+  assert.equal(result.saved,true,name+' should be accepted');
+  assert.equal(actions.at(-1).body.attachments[0].mimeType,mime);
+ }
+ // HEIC/HEIF/BMP are accepted by the browser picker but only as WebP after
+ // client conversion. Rejecting unconverted files prevents silent publish loss.
+ for(const mime of ['image/bmp','image/heic','image/heif']){
+  assert.throws(()=>context.editorSaveMonthlyPoster({
+   month:'2026-11',revision:'r2',attachment:blob('unconverted',mime)}),/Convert this image to WebP/);
+ }
+  // SVG is active content and must never be accepted as a public attachment.
  assert.throws(()=>context.editorSaveMonthlyPoster({
-  month:'2026-11',revision:'r2',attachment:blob('bad.jpg','image/jpeg')}),/PNG image or PDF/);
+  month:'2026-11',revision:'r2',attachment:blob('unsafe.svg','image/svg+xml')}),/supported image or PDF/);
  assert.throws(()=>context.editorGetMonthlyPoster('2026-13'),/valid month/);
  const listed=context.editorListEvents('2026-11-01','2026-11-30');
  assert.equal(listed.length,0,'monthly poster is invisible in normal calendar editor');

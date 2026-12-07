@@ -22,8 +22,17 @@ const WRITE_ROLES = ['writer', 'owner'];
 // because the public What's On website displays event posters and downloads.
 const EDITOR_UPLOAD_FOLDER_ID = '1iADzl4bLA3F4Slqd20U2mCN-5XDlmwGL';
 const MAX_EVENT_UPLOAD_BYTES = 8 * 1024 * 1024;
-const ACCEPTED_UPLOAD_TYPES = [
+// Whitelist raster formats supported by the editor/publishing pipeline.
+// HEIC/HEIF are converted to WebP in the browser before upload: the hosted
+// Sharp prebuilt binaries cannot decode HEVC-compressed images reliably.
+// SVG and other active/vector formats are not permitted as public uploads.
+const ACCEPTED_IMAGE_TYPES = [
   'image/jpeg', 'image/png', 'image/webp', 'image/gif',
+  'image/avif', 'image/tiff', 'image/bmp', 'image/heic', 'image/heif',
+];
+const IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION = ['image/heic','image/heif','image/bmp'];
+const ACCEPTED_UPLOAD_TYPES = [
+  ...ACCEPTED_IMAGE_TYPES,
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -588,6 +597,11 @@ function editorUploadFile(form) {
   const bytes = blob.getBytes().length;
   if (!name) throw new Error('Attachment needs a filename.');
   if (!ACCEPTED_UPLOAD_TYPES.includes(mimeType)) throw new Error('This file type is not supported for event attachments.');
+  // The normal editor converts these sources to WebP before calling this API.
+  // Reject direct raw uploads: the public publisher cannot decode HEIC/HEIF.
+  if (IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION.includes(mimeType)) {
+    throw new Error('Convert this image to WebP using the Event Manager before uploading.');
+  }
   if (!bytes || bytes > MAX_EVENT_UPLOAD_BYTES) throw new Error('Attachments must be smaller than 8 MB.');
   let role = String(form.imageRole || 'gallery');
   if (!['header', 'gallery'].includes(role)) throw new Error('Invalid image placement.');
@@ -598,8 +612,8 @@ function editorUploadFile(form) {
     const record = fetchTarget_(id, scope);
     const isMonthly = record.target?.extendedProperties?.shared?.[MONTHLY_NOTICE_KEY] === 'true';
     if (isMonthly) {
-      if (mimeType !== 'image/png' && mimeType !== 'application/pdf') {
-        throw new Error('Monthly posters must be a PNG image or PDF document.');
+      if (!ACCEPTED_IMAGE_TYPES.includes(mimeType) && mimeType !== 'application/pdf') {
+        throw new Error('Monthly posters must be a supported image or PDF document.');
       }
       // A PDF is displayed by its first-page preview; it is not a header-image
       // field in Google Calendar. Monthly publishing picks the newest attachment.
@@ -759,7 +773,7 @@ function monthlyPosterRecord_(month) {
 function monthlyPosterInfo_(month, entry) {
   if (!entry) return { month, exists: false, revision: '', file: null };
   const files = attachmentsFor_(entry).filter((a) =>
-    a.mimeType === 'image/png' || a.mimeType === 'application/pdf');
+    ACCEPTED_IMAGE_TYPES.includes(a.mimeType) || a.mimeType === 'application/pdf');
   const current = files.at(-1);
   return {
     month, exists: true, revision: entry.etag || '',
@@ -782,12 +796,15 @@ function editorGetMonthlyPoster(requestedMonth) {
 function editorSaveMonthlyPoster(form) {
   editorAccess_();
   if (!EDITOR_UPLOAD_FOLDER_ID) throw new Error('The parish poster upload folder is not configured.');
-  if (!form || !form.attachment) throw new Error('Choose a PNG image or PDF document to upload.');
+  if (!form || !form.attachment) throw new Error('Choose an image or PDF document to upload.');
   const month = monthlyPosterMonth_(form.month);
   const blob = form.attachment;
   const mime = String(blob.getContentType() || '').toLowerCase();
-  if (mime !== 'image/png' && mime !== 'application/pdf') {
-    throw new Error('Please choose a PNG image or PDF document.');
+  if (!ACCEPTED_IMAGE_TYPES.includes(mime) && mime !== 'application/pdf') {
+    throw new Error('Please choose a supported image or PDF document.');
+  }
+  if (IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION.includes(mime)) {
+    throw new Error('Convert this image to WebP using the Event Manager before uploading.');
   }
   const name = String(blob.getName() || '').trim().replace(/[\\\/\u0000-\u001f]/g, '_').slice(0, 170);
   if (!name) throw new Error('The poster needs a filename.');

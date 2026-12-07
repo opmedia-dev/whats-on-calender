@@ -254,9 +254,9 @@ for (const e of events) {
   const imageCandidates = attachments.filter((a) => IMAGE_TYPES.test(a.mimeType) && a.local);
   const monthlyMarker = e.extendedProperties?.shared?.woMonthlyNotice === 'true';
   const monthlyMedia = attachments.filter((a) =>
-    a.local && (a.mimeType === 'image/png' || a.mimeType === 'application/pdf'));
+    a.local && (IMAGE_TYPES.test(a.mimeType) || a.mimeType === 'application/pdf'));
   // Staff may replace a monthly poster multiple times. The most recently
-  // attached PNG/PDF takes precedence without making them remove an old file.
+  // attached image/PDF takes precedence without removing the old Drive file.
   const imageSource = monthlyMarker
     ? monthlyMedia.at(-1) || null
     : headerFileId === 'none' ? null :
@@ -301,7 +301,7 @@ for (const e of events) {
         monthlyNotices[month] = candidate;
       }
     } else {
-      warn('Monthly notice '+(e.summary || e.id)+' has no usable PNG/PDF or is not dated on the first day of its month.');
+      warn('Monthly notice '+(e.summary || e.id)+' has no usable image/PDF or is not dated on the first day of its month.');
     }
     continue;
   }
