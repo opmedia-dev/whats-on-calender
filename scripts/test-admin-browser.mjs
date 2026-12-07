@@ -371,7 +371,7 @@ try {
   assert.equal(await linkedPage.locator('#previewHeaderImage').isVisible(),true);
 
   assert.equal(await linkedPage.locator('#visibility').isDisabled(),true);
-  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /Current privacy: Private/);
+  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /Current visibility: Private/);
   const scopeGeometry = await linkedPage.locator('#scopeBox').evaluate(fieldset => ({
     height:fieldset.getBoundingClientRect().height,
     labels:[...fieldset.querySelectorAll('.scope-option')].map(label=>{
@@ -409,7 +409,7 @@ try {
       !document.getElementById('visibility').disabled &&
       document.getElementById('visibility').value==='private';
   });
-  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /every event in the series/);
+  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /every date in the series/);
   assert.equal(await linkedPage.locator('#startDate').inputValue(),
     await linkedPage.evaluate(() => new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())),
     'the date clicked must stay visible when switching to All in series');
@@ -419,7 +419,7 @@ try {
   assert.equal(await linkedPage.locator('.attachment-remove').count(),1);
   await linkedPage.locator('.attachment-remove').first().click();
   assert.equal(await linkedPage.locator('#appConfirmDialog').isVisible(),true);
-  assert.match(await linkedPage.locator('#appConfirmMessage').textContent(),/original stays in Google Drive/);
+  assert.match(await linkedPage.locator('#appConfirmMessage').textContent(),/file will stay in Google Drive/);
   await linkedPage.locator('#appConfirmCancel').click();
   assert.equal(await linkedPage.locator('#attachmentList .attachment-item').count(),1,'cancel keeps attachment');
   await linkedPage.locator('.attachment-remove').first().click();
@@ -439,7 +439,7 @@ try {
   await linkedPage.locator('#save').click();
   assert.equal(await linkedPage.locator('#appNotice').isVisible(),true,'an upload error is shown in-app');
   assert.equal(await linkedPage.locator('#appNotice').getAttribute('data-kind'),'error');
-  assert.match(await linkedPage.locator('#appNoticeText').textContent(),/Drive upload folder is not configured/);
+  assert.match(await linkedPage.locator('#appNoticeText').textContent(),/image upload folder has not been set up/);
   await linkedPage.locator('#appNoticeClose').click();
   assert.equal(await linkedPage.locator('#appNotice').isVisible(),false,'error notification can be dismissed');
   await linkedPage.close();
