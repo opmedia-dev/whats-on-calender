@@ -170,15 +170,20 @@ test('dedicated save replaces one monthly file, preserves past months and reject
  // All supported raster formats can replace a monthly poster, not just PNG.
  for (const [name,mime] of [
   ['poster.jpg','image/jpeg'],['poster.webp','image/webp'],['poster.gif','image/gif'],
-  ['poster.avif','image/avif'],['poster.tiff','image/tiff'],['poster.bmp','image/bmp'],
-  ['poster.heic','image/heic'],['poster.heif','image/heif'],
+  ['poster.avif','image/avif'],['poster.tiff','image/tiff'],
  ]) {
   const result=context.editorSaveMonthlyPoster({
    month:'2026-11',revision:'r2',attachment:blob(name,mime)});
   assert.equal(result.saved,true,name+' should be accepted');
   assert.equal(actions.at(-1).body.attachments[0].mimeType,mime);
  }
- // SVG is active content and must never be accepted as a public attachment.
+ // HEIC/HEIF/BMP are accepted by the browser picker but only as WebP after
+ // client conversion. Rejecting unconverted files prevents silent publish loss.
+ for(const mime of ['image/bmp','image/heic','image/heif']){
+  assert.throws(()=>context.editorSaveMonthlyPoster({
+   month:'2026-11',revision:'r2',attachment:blob('unconverted',mime)}),/Convert this image to WebP/);
+ }
+  // SVG is active content and must never be accepted as a public attachment.
  assert.throws(()=>context.editorSaveMonthlyPoster({
   month:'2026-11',revision:'r2',attachment:blob('unsafe.svg','image/svg+xml')}),/supported image or PDF/);
  assert.throws(()=>context.editorGetMonthlyPoster('2026-13'),/valid month/);
