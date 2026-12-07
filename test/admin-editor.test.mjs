@@ -223,8 +223,10 @@ test('non-recurring attachments may be detached without deleting a Drive file',(
 
 test('public sync separates header photo, additional gallery pictures and downloads', () => {
   assert.match(sync, /woHeaderImageId/);
-  assert.match(sync, /headerFileId === 'none'/);
-  assert.match(sync, /imageCandidates\.find\(\(a\) => a\.fileId === headerFileId\)/);
+  assert.match(sync, /beforeHeader === 'none'/);
+  assert.match(sync, /imageCandidates\.find\(\(a\) => a\.fileId === \(occurrenceChoice \|\| beforeHeader\)\)/);
+  assert.match(sync, /futureEntry\.id === 'none'/);
+  assert.match(sync, /futureHeaderPosition\(futureEntry\)/);
   assert.match(sync, /const gallery =/);
   assert.match(sync, /gallery,\s*attachments: files/);
   const shared = fs.readFileSync(path.join(root,'site/assets/wo.js'),'utf8');
