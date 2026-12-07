@@ -371,7 +371,7 @@ try {
   assert.equal(await linkedPage.locator('#previewHeaderImage').isVisible(),true);
 
   assert.equal(await linkedPage.locator('#visibility').isDisabled(),true);
-  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /Current visibility: Private/);
+  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /Visibility: Private/);
   const scopeGeometry = await linkedPage.locator('#scopeBox').evaluate(fieldset => ({
     height:fieldset.getBoundingClientRect().height,
     labels:[...fieldset.querySelectorAll('.scope-option')].map(label=>{
@@ -409,7 +409,7 @@ try {
       !document.getElementById('visibility').disabled &&
       document.getElementById('visibility').value==='private';
   });
-  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /every date in the series/);
+  assert.match(await linkedPage.locator('#visibilityHint').textContent(), /all dates/);
   assert.equal(await linkedPage.locator('#startDate').inputValue(),
     await linkedPage.evaluate(() => new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())),
     'the date clicked must stay visible when switching to All in series');
@@ -527,7 +527,7 @@ try {
     await savePage.locator('#save').click();
     await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
     assert.match(await savePage.locator('#appConfirmMessage').textContent(),
-      scope==='series'?/every date in the series, including earlier ones/:/Earlier dates keep their existing picture/);
+      scope==='series'?/all dates, including past ones/:/Earlier dates keep their picture/);
     // Only one confirmation must be required to save and attach the image.
     await savePage.locator('#appConfirmYes').click();
     await savePage.locator('#editorDialog').waitFor({state:'hidden',timeout:12000});
