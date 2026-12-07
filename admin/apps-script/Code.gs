@@ -267,34 +267,59 @@ function editorGetEvent(id, scope) {
     const count = rawRule.match(/(?:^|;)COUNT=(\d+)/);
     if (count) event.seriesOccurrenceCount = Number(count[1]);
   }
-  if (scope === 'following' && data.selected.recurringEventId && data.master) {
-    const previous = attachmentsFor_(data.selected);
-    const masterFiles = attachmentsFor_(data.master);
-    event.attachments = [...new Map([...previous,...masterFiles]
-      .map(a => [a.fileId || a.fileUrl,a])).values()];
+  // The displayed header depends on the SELECTED OCCURRENCE'S DATE, not
+  // which scope is currently chosen for editing. Previously this only ran
+  // in 'following', so the image disappeared in other scopes and older
+  // occurrence views inherited misleading master attachments.
+  if (data.selected.recurringEventId && data.master) {
+    const date = localEvent_(data.selected,data.master).startDate;
     const history = futureHeaderTimeline_(
       data.master.extendedProperties?.shared?.[FUTURE_HEADER_KEY]);
-    const dated = activeFutureHeader_(history,event.startDate);
-    if (dated) {
-      event.headerImageId = dated.id;
-      event.imageFocus = imageFocus_(dated.focus);
-      event.futureImageFrom = dated.from;
-      if (dated.id !== 'none' && !event.attachments.some(a=>a.fileId===dated.id)) {
-        try {
-          const media = Drive.Files.get(dated.id,{fields:'id,name,mimeType,webViewLink'});
-          if(ACCEPTED_IMAGE_TYPES.includes(media.mimeType)) {
-            event.attachments.push({
-              fileId:media.id,fileUrl:media.webViewLink ||
-                'https://drive.google.com/file/d/'+encodeURIComponent(media.id)+'/view',
-              title:media.name||'Event picture',mimeType:media.mimeType,
-            });
-          } else event.futureImageWarning = 'The scheduled picture is not a supported image.';
-        } catch(error) {
-          event.futureImageWarning = 'The scheduled picture could not be loaded from Google Drive.';
-        }
+    const dated = activeFutureHeader_(history,date);
+    const before = history.length ? futureHeaderBefore_(data.master,history) : event.headerImageId;
+    const originalFocus = imageFocus_(
+      data.selected.extendedProperties?.shared?.[IMAGE_FOCUS_KEY] ||
+      data.master.extendedProperties?.shared?.[IMAGE_FOCUS_KEY]);
+    event.hasPictureTimeline = history.length > 0;
+    event.effectiveHeaderImageId = dated ? dated.id : before;
+    event.effectiveImageFocus = dated ? imageFocus_(dated.focus) : originalFocus;
+    event.futureImageFrom = dated?.from || '';
+    event.selectedImageDate = date;
+    event.scheduledPictureActive = Boolean(dated && dated.id !== 'none');
+    event.scheduledPictureBoundary = Boolean(dated && dated.from === date);
+    event.scheduledImageIds = history.filter(e=>e.id !== 'none').map(e=>e.id);
+    const sources = [
+      ...attachmentsFor_(data.selected),
+      ...attachmentsFor_(data.master),
+      ...attachmentsFor_(data.target),
+    ];
+    event.attachments = [...new Map(sources.map(a =>
+      [a.fileId || a.fileUrl,a])).values()];
+    // Only include the image active on this date, not scheduled pictures
+    // from later dates. Future media is stored in Drive outside the Calendar
+    // attachments and must still be available for preview.
+    const activeId = event.effectiveHeaderImageId;
+    if (activeId && activeId !== 'none' &&
+        !event.attachments.some(a=>a.fileId===activeId)) {
+      try {
+        const media = Drive.Files.get(activeId,{fields:'id,name,mimeType,webViewLink'});
+        if(ACCEPTED_IMAGE_TYPES.includes(media.mimeType)) {
+          event.attachments.push({
+            fileId:media.id,fileUrl:media.webViewLink ||
+              'https://drive.google.com/file/d/'+encodeURIComponent(media.id)+'/view',
+            title:media.name||'Event picture',mimeType:media.mimeType,
+            scheduledOnly:true,
+          });
+        } else event.futureImageWarning = 'The picture for this date is not a supported image.';
+      } catch(error) {
+        event.futureImageWarning = 'The picture for this date could not be loaded from Google Drive.';
       }
-    } else if (history.length) {
-      event.headerImageId = futureHeaderBefore_(data.master,history);
+    }
+    if (scope === 'following') {
+      // The future-only editor changes the effective image. Other scopes
+      // retain their raw master/occurrence settings when saving event details.
+      event.headerImageId = event.effectiveHeaderImageId;
+      event.imageFocus = event.effectiveImageFocus;
     }
   }
   return Object.assign(event, {
