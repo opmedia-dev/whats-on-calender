@@ -766,7 +766,7 @@ input:focus,select:focus,textarea:focus{border-color:#b78996!important;box-shado
   </footer>
 </dialog>
 <dialog id="appConfirmDialog" class="app-confirm-dialog" aria-labelledby="appConfirmTitle" aria-describedby="appConfirmMessage">
- <form id="appConfirmForm" method="dialog">
+ <form id="appConfirmForm">
   <div class="app-confirm-head"><h2 id="appConfirmTitle">Confirm action</h2><button type="button" id="appConfirmClose" class="app-confirm-x" aria-label="Close dialog">×</button></div>
   <p id="appConfirmMessage"></p>
   <div class="field" id="appConfirmInputRow" hidden>
@@ -1453,17 +1453,28 @@ async function save(ev){
  ev.preventDefault();if(!linked||state.busy)return;
  if(!validateEditor())return;
  var v=values(),file=$('uploadAttachment').files[0];
- if(file){
-  if(!state.uploadConfigured){
-   var problem='Cannot save the selected file: the parish Drive upload folder is not configured. Set EDITOR_UPLOAD_FOLDER_ID in Code.gs, then deploy a new version.';
-   status(problem,true);$('uploadStatus').textContent=problem;return;
-  }
-  if(!await askAction({title:'Save event and upload file?',message:'Save the event and upload "'+file.name+'" to the parish Drive folder?',confirmText:'Save and upload'}))return;
+ if(file&&!state.uploadConfigured){
+  var problem='Cannot save the selected file: the parish Drive upload folder is not configured. Set EDITOR_UPLOAD_FOLDER_ID in Code.gs, then deploy a new version.';
+  status(problem,true);$('uploadStatus').textContent=problem;return;
  }
- if(state.active&&state.active.isRecurring&&state.scope==='series'
-   && !await askAction({title:'Change all recurring events?',message:'This will change the entire series, including earlier dates.',confirmText:'Update whole series'}))return;
- if(state.active&&state.active.isRecurring&&state.scope==='following'
-   && !await askAction({title:'Change this and future events?',message:'The series will split at this date. Earlier dates stay unchanged.',confirmText:'Update future events'}))return;
+ // One confirmation for the entire transaction. Showing two dialogs back-to-
+ // back for recurring events and uploads can leave the second dialog closed
+ // by the first form's native method=dialog submission, silently cancelling.
+ const recurring=!!(state.active&&state.active.isRecurring);
+ const wholeSeries=recurring&&state.scope==='series';
+ const futureSeries=recurring&&state.scope==='following';
+ const scopeText=wholeSeries?'all occurrences in the series, including past events'
+  :futureSeries?'this occurrence and future events (the series will be split)'
+  :recurring?'this occurrence only':'this event';
+ if(file||wholeSeries||futureSeries){
+  const title=file?'Save event and upload file?'
+   :wholeSeries?'Change all recurring events?':'Change this and future events?';
+  const message='Save changes to '+scopeText+'.'
+   +(file?' Upload "'+file.name+'" to the parish Drive folder and attach it to '+scopeText+'.':'')
+   +(futureSeries?' Earlier occurrences will remain unchanged.':'');
+  const approved=await askAction({title,message,confirmText:file?'Save and upload':'Save changes'});
+  if(!approved)return;
+ }
  var saved=null,uploaded=false;
  pending(true);status('Saving event to Google Calendar…');
  try{
