@@ -667,9 +667,9 @@ function futureHeaderTimeline_(value) {
     throw new Error('Existing future-image history is invalid. Do not overwrite it; ask an administrator to inspect the event.');
   }
   if (!Array.isArray(entries) || entries.length > 10 || entries.some(e =>
-      !e || typeof e.from !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(e.from) ||
+      !e || typeof e.from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.from) ||
       typeof e.id !== 'string' || !/^[A-Za-z0-9_-]{10,}$/.test(e.id) ||
-      (e.focus !== undefined && !/^\\d{1,3},\\d{1,3}$/.test(e.focus)))) {
+      (e.focus !== undefined && !/^\d{1,3},\d{1,3}$/.test(e.focus)))) {
     throw new Error('Existing future-image history is invalid. Please ask an administrator to inspect it.');
   }
   return entries;
@@ -684,7 +684,7 @@ function editorUploadFutureHeader(form) {
   }
   const blob = form.attachment;
   const mimeType = String(blob.getContentType() || '').toLowerCase();
-  const name = String(blob.getName() || '').trim().replace(/[\\\\/\\u0000-\\u001f]/g,'_').slice(0,170);
+  const name = String(blob.getName() || '').trim().replace(/[\\\/\u0000-\u001f]/g, '_').slice(0, 170);
   const bytes = blob.getBytes().length;
   if (!name || !ACCEPTED_IMAGE_TYPES.includes(mimeType) || mimeType === 'image/svg+xml') {
     throw new Error('Choose a supported raster image as the future event header.');
