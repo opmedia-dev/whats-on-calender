@@ -174,8 +174,8 @@ test('editor exposes a signed-in attachment handler while preserving existing at
     assert.ok(imageTypes.includes(mime),mime+' is a supported event image');
   }
   assert.equal(imageTypes.includes('image/svg+xml'),false,'reject active SVG uploads');
-  assert.match(frontend,/image\\/jpeg,image\\/png,image\\/webp,image\\/gif/);
-  assert.match(sync,/IMAGE_TYPES\\.test\\(a\\.mimeType\\)/);
+  assert.match(frontend,/image\/jpeg,image\/png,image\/webp,image\/gif/);
+  assert.match(sync,/IMAGE_TYPES\.test\(a\.mimeType\)/);
 });
 
 test('header image metadata is event-scoped and rejects a file from another draft', () => {
