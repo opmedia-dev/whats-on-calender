@@ -94,7 +94,7 @@ test('this-event-only supports non-privacy edits but refuses native series priva
  const {context,form,calls}=fixture();
  assert.throws(
   ()=>context.editorSaveEvent({...form,editScope:'occurrence',visibility:'private',repeat:'none'}),
-  /Privacy applies to the repeating series/
+  /Visibility applies to the whole series/
  );
  assert.equal(calls.filter(c=>c.method==='patch').length,0);
  const result=context.editorSaveEvent({...form,editScope:'occurrence',visibility:'default',repeat:'none'});
@@ -204,7 +204,7 @@ test('count-based series preserves total recurrence count when splitting the fut
 
 test('existing future exceptions refuse splitting before performing mutations',()=>{
  const {context,form,calls}=fixture({exception:true});
- assert.throws(()=>context.editorSaveEvent(form),/exceptions/);
+ assert.throws(()=>context.editorSaveEvent(form),/later events were changed or cancelled/);
  assert.equal(calls.filter(c=>['insert','patch'].includes(c.method)).length,0);
 });
 
