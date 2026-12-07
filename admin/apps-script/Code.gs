@@ -909,6 +909,44 @@ function editorSetFutureHeader(selection) {
   } finally {lock.releaseLock();}
 }
 
+// Undo just the picture instruction that STARTS on the selected date.
+// Earlier/later instructions remain intact, and the picture's Drive file is
+// never deleted. This is different from hiding the picture from this date:
+// undoing reveals the previous instruction (or the original series picture).
+function editorUndoFutureHeaderChange(request) {
+  editorAccess_();
+  if (!request || request.editScope !== 'following' || !request.eventId) {
+    throw new Error('Select From this date onwards to undo a picture change.');
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('Another calendar update is in progress. Try again.');
+  try {
+    const record=fetchTarget_(String(request.eventId),'following');
+    if(!record.selected.recurringEventId || !record.master)
+      throw new Error('Choose a date in the repeating event.');
+    if(String(request.eventRevision||'')!==String(record.selected.etag||''))
+      throw new Error('The event changed while you were editing it. Reload before saving.');
+    const from=record.selected.start?.date ||
+      (record.selected.start?.dateTime && localDate_(record.selected.start.dateTime));
+    isoDate_(from,'Effective date');
+    const shared=Object.assign({},record.master.extendedProperties?.shared||{});
+    const history=futureHeaderTimeline_(shared[FUTURE_HEADER_KEY]);
+    if(!history.some(e=>e.from===from))
+      throw new Error('This date has no picture change to undo.');
+    const beforeId=futureHeaderBefore_(record.master,history);
+    const next=history.filter(e=>e.from!==from);
+    const changes={extendedProperties:{shared:Object.assign(shared,{
+      [FUTURE_HEADER_KEY]:JSON.stringify(next),
+      [FUTURE_HEADER_BASE_KEY]:beforeId,
+    })}};
+    const cleanup=obsoleteFutureAttachmentPatch_(record.master,history,beforeId);
+    if(cleanup)changes.attachments=cleanup;
+    Calendar.Events.patch(changes,EDITOR_CALENDAR_ID,record.master.id,
+      {sendUpdates:'none',supportsAttachments:Boolean(changes.attachments)});
+    return {saved:true,effectiveFrom:from,eventId:record.master.id,undone:true};
+  } finally {lock.releaseLock();}
+}
+
 // Remove a Calendar attachment reference only. Drive files are retained:
  // they may be linked from another event or shared independently.
 function editorRemoveAttachment(id, scope, revision, attachmentKey) {
