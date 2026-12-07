@@ -6,7 +6,8 @@ export function headerImageTimeline(raw) {
   try { data=JSON.parse(raw); } catch { throw new Error('Malformed future-header image timeline'); }
   if (!Array.isArray(data) || data.length > 10 ||
       data.some(e=>!e||typeof e.from!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.from)||
-        typeof e.id!=='string'||!(/^[A-Za-z0-9_-]{10,}$/.test(e.id)))) {
+        typeof e.id!=='string'||(e.id!=='none'&&!(/^[A-Za-z0-9_-]{10,}$/.test(e.id)))||
+        (e.reuse!==undefined&&e.reuse!==true))) {
     throw new Error('Invalid future-header image timeline');
   }
   return data.slice().sort((a,b)=>a.from.localeCompare(b.from));
