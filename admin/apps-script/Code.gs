@@ -30,6 +30,7 @@ const ACCEPTED_IMAGE_TYPES = [
   'image/jpeg', 'image/png', 'image/webp', 'image/gif',
   'image/avif', 'image/tiff', 'image/bmp', 'image/heic', 'image/heif',
 ];
+const IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION = ['image/heic','image/heif','image/bmp'];
 const ACCEPTED_UPLOAD_TYPES = [
   ...ACCEPTED_IMAGE_TYPES,
   'application/pdf',
@@ -596,6 +597,11 @@ function editorUploadFile(form) {
   const bytes = blob.getBytes().length;
   if (!name) throw new Error('Attachment needs a filename.');
   if (!ACCEPTED_UPLOAD_TYPES.includes(mimeType)) throw new Error('This file type is not supported for event attachments.');
+  // The normal editor converts these sources to WebP before calling this API.
+  // Reject direct raw uploads: the public publisher cannot decode HEIC/HEIF.
+  if (IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION.includes(mimeType)) {
+    throw new Error('Convert this image to WebP using the Event Manager before uploading.');
+  }
   if (!bytes || bytes > MAX_EVENT_UPLOAD_BYTES) throw new Error('Attachments must be smaller than 8 MB.');
   let role = String(form.imageRole || 'gallery');
   if (!['header', 'gallery'].includes(role)) throw new Error('Invalid image placement.');
@@ -796,6 +802,9 @@ function editorSaveMonthlyPoster(form) {
   const mime = String(blob.getContentType() || '').toLowerCase();
   if (!ACCEPTED_IMAGE_TYPES.includes(mime) && mime !== 'application/pdf') {
     throw new Error('Please choose a supported image or PDF document.');
+  }
+  if (IMAGE_TYPES_REQUIRING_CLIENT_CONVERSION.includes(mime)) {
+    throw new Error('Convert this image to WebP using the Event Manager before uploading.');
   }
   const name = String(blob.getName() || '').trim().replace(/[\\\/\u0000-\u001f]/g, '_').slice(0, 170);
   if (!name) throw new Error('The poster needs a filename.');
