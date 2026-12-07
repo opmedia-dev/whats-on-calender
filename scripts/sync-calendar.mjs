@@ -271,7 +271,11 @@ for (const e of events) {
     master?.extendedProperties?.shared?.woHeaderImageId || '';
   const imageCandidates = attachments.filter((a) =>
     IMAGE_TYPES.test(a.mimeType) && a.local && !futureIds.has(a.fileId));
-  const occurrenceChoice = e.extendedProperties?.shared?.woHeaderImageId || '';
+  // Expanded instances may inherit the master's metadata. Only a genuinely
+  // different instance-level choice should override date-effective artwork.
+  const masterChoice = master?.extendedProperties?.shared?.woHeaderImageId || '';
+  const instanceChoice = e.extendedProperties?.shared?.woHeaderImageId || '';
+  const occurrenceChoice = instanceChoice !== masterChoice ? instanceChoice : '';
   const futureSource = futureEntry ? attachments.find(a =>
     a.fileId === futureEntry.id && IMAGE_TYPES.test(a.mimeType) && a.local) : null;
   if(futureEntry && !futureSource) warn('Future image unavailable for '+(e.summary||e.id)+' from '+futureEntry.from);
