@@ -106,9 +106,9 @@ test('subsequent future-only art replaces effective header from new date without
 test('future-only upload rejects stale occurrences, non-header media and malformed history before writing',()=>{
   const f=fixture();
   assert.throws(()=>f.context.editorUploadFutureHeader({...f.payload,eventRevision:'old-etag'}),/Reload/);
-  assert.throws(()=>f.context.editorUploadFutureHeader({...f.payload,imageRole:'gallery'}),/event header/);
+  assert.throws(()=>f.context.editorUploadFutureHeader({...f.payload,imageRole:'gallery'}),/main picture/);
   f.master.extendedProperties.shared.woHeaderTimeline='{broken JSON';
-  assert.throws(()=>f.context.editorUploadFutureHeader(f.payload),/history is invalid/);
+  assert.throws(()=>f.context.editorUploadFutureHeader(f.payload),/saved picture dates/);
   assert.equal(f.writes.length,0);
 });
 
