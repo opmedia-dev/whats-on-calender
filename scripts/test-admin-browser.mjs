@@ -460,7 +460,14 @@ try {
       startDate:date,endDate:date,startTime:'10:00',endTime:'11:00',
       allDay:false,description:'Weekly group',location:'Parish hall',repeat:'weekly',
       featured:false,visibility:'default',revision:'etag',isRecurring:true,
-      isInstance:true,attachments:[],headerImageId:'',imageFocus:'50,50',
+      isInstance:true,
+      attachments:[
+       {fileId:'original-header-00001',fileUrl:'https://drive.google.com/file/d/original-header-00001/view',
+        title:'Original photo',mimeType:'image/jpeg'},
+       {fileId:'existing-gallery-002',fileUrl:'https://drive.google.com/file/d/existing-gallery-002/view',
+        title:'Gallery photo',mimeType:'image/png'},
+      ],
+      headerImageId:'original-header-00001',imageFocus:'50,50',
     };
     const events=[{id:instanceId,seriesId:'weekly-master',recurring:true,
       title:'Weekly parish group',category:'general',start:date+'T10:00:00Z',
@@ -483,6 +490,12 @@ try {
             value.editScope==='series'?'weekly-master':instanceId,
             scope:value.editScope==='following'?'series':value.editScope,
             revision:'new-etag'});
+        },
+        editorSetFutureHeader: value=>{
+          window.__saveUploadCalls.push({kind:'existing-header',
+            eventId:value.eventId,scope:value.editScope,
+            revision:value.eventRevision,imageId:value.headerImageId,focus:value.imageFocus});
+          success({saved:true,effectiveFrom:date,eventId:'weekly-master'});
         },
         editorUploadFutureHeader: (form)=>{
           const image=form.querySelector('[name="attachment"]').files[0];
@@ -549,6 +562,38 @@ try {
       assert.equal(calls[1].type,'image/png');
       assert.equal(calls[1].name,'weekly-poster.png');
     }
+  }
+  // Regression for real-world workflow: selecting a photo already attached
+  // to the series must not fall through to an unsafe Calendar series split.
+  for(const choice of ['existing-gallery-002','none']){
+    await savePage.locator('.event-pill').first().click();
+    await savePage.locator('#scopeBox').waitFor({state:'visible'});
+    await savePage.locator('input[name=scope][value=following]').check();
+    await savePage.waitForFunction(()=>
+      document.querySelector('input[name=scope][value=following]')?.checked &&
+      document.getElementById('status')?.textContent.includes('Loaded from calendar'));
+    // With no selected change, Save must not attempt a recurrence split.
+    await savePage.locator('#save').click();
+    assert.match(await savePage.locator('#status').textContent(),/No changes to save/);
+    assert.equal((await savePage.evaluate(()=>window.__saveUploadCalls)).length,0);
+    // Error notices deliberately stay open until dismissed. Close before
+    // clicking Save, since the notice sits above the editor footer.
+    await savePage.locator('#appNoticeClose').click();
+    await savePage.locator('input[name=headerMediaSelection][value='+choice+']').check();
+    assert.equal(await savePage.locator('#save').textContent(),'Save picture change');
+    await savePage.locator('#save').click();
+    await savePage.locator('#appConfirmDialog').waitFor({state:'visible'});
+    assert.match(await savePage.locator('#appConfirmMessage').textContent(),
+      /Earlier dates keep their picture/);
+    await savePage.locator('#appConfirmYes').click();
+    await savePage.locator('#editorDialog').waitFor({state:'hidden',timeout:12000});
+    const calls=await savePage.evaluate(()=>window.__saveUploadCalls.splice(0));
+    assert.deepEqual(calls.map(c=>c.kind),['existing-header'],
+      'choosing an attached image must not call editorSaveEvent');
+    assert.equal(calls[0].eventId,'weekly-save-instance');
+    assert.equal(calls[0].scope,'following');
+    assert.equal(calls[0].revision,'etag');
+    assert.equal(calls[0].imageId,choice);
   }
   await savePage.close();
 

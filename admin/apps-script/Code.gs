@@ -668,8 +668,9 @@ function futureHeaderTimeline_(value) {
   }
   if (!Array.isArray(entries) || entries.length > 10 || entries.some(e =>
       !e || typeof e.from !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.from) ||
-      typeof e.id !== 'string' || !/^[A-Za-z0-9_-]{10,}$/.test(e.id) ||
-      (e.focus !== undefined && !/^\d{1,3},\d{1,3}$/.test(e.focus)))) {
+      typeof e.id !== 'string' || (e.id !== 'none' && !/^[A-Za-z0-9_-]{10,}$/.test(e.id)) ||
+      (e.focus !== undefined && !/^\d{1,3},\d{1,3}$/.test(e.focus)) ||
+      (e.reuse !== undefined && e.reuse !== true))) {
     throw new Error('The saved picture dates for this event can\'t be read. Ask the parish website administrator to check them.');
   }
   return entries;
@@ -737,6 +738,75 @@ function editorUploadFutureHeader(form) {
     },EDITOR_CALENDAR_ID,record.master.id,{sendUpdates:'none',supportsAttachments:true});
     return {uploaded:true,effectiveFrom:from,eventId:record.master.id,fileId:file.id};
   } finally { lock.releaseLock(); }
+}
+
+// Select an image that is already attached to the event, or explicitly
+// remove the main picture from this date onwards. No Drive upload and no
+// recurring-series split take place. Calendar dates are never rewritten.
+function editorSetFutureHeader(selection) {
+  editorAccess_();
+  if (!selection || selection.editScope !== 'following' || !selection.eventId ||
+      typeof selection.headerImageId !== 'string') {
+    throw new Error('Choose an existing main picture and From this date onwards.');
+  }
+  const id = selection.headerImageId.trim();
+  if (id !== 'none' && !/^[A-Za-z0-9_-]{10,}$/.test(id)) {
+    throw new Error('Choose a picture already attached to this event.');
+  }
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) throw new Error('Another calendar update is in progress. Try again.');
+  try {
+    const record = fetchTarget_(String(selection.eventId),'following');
+    if (!record.selected.recurringEventId || !record.master) {
+      throw new Error('Choose a date in the repeating event before changing its picture.');
+    }
+    if (String(selection.eventRevision || '') !== String(record.selected.etag || '')) {
+      throw new Error('The event changed while you were editing it. Reload before saving.');
+    }
+    if (record.master.status === 'cancelled') throw new Error('This repeating event was cancelled and cannot be changed.');
+    const from = record.selected.start?.date ||
+      (record.selected.start?.dateTime && localDate_(record.selected.start.dateTime));
+    isoDate_(from,'Effective date');
+    const shared = Object.assign({},record.master.extendedProperties?.shared || {});
+    const history = futureHeaderTimeline_(shared[FUTURE_HEADER_KEY]);
+    if (!history.some(e => e.from === from) && history.length >= 10) {
+      throw new Error('This event already has 10 picture changes scheduled. Ask the website administrator to review them.');
+    }
+    // The selected image must already belong to this event, not another
+    // calendar entry or an unverified Drive link.
+    const masterFiles = attachmentsFor_(record.master);
+    const currentFiles = attachmentsFor_(record.selected);
+    const attachment = id === 'none' ? null :
+      masterFiles.concat(currentFiles).find(a =>
+        a.fileId === id && ACCEPTED_IMAGE_TYPES.includes(a.mimeType));
+    if (id !== 'none' && !attachment) {
+      throw new Error('That picture is not attached to this event. Reload and choose another.');
+    }
+    // Uploaded future-only pictures remain excluded from older occurrences.
+    // Pre-existing gallery/header images may still appear on older dates.
+    const reuse = id !== 'none' &&
+      !history.some(e => e.id === id && e.reuse !== true);
+    const entry = {from,id,focus:imageFocus_(selection.imageFocus)};
+    if (reuse) entry.reuse = true;
+    const next = history.filter(e => e.from !== from).concat([entry])
+      .sort((a,b) => a.from.localeCompare(b.from));
+    const serialised = JSON.stringify(next);
+    if (serialised.length > 1000) {
+      throw new Error('There are too many picture changes to save. Ask the website administrator to review them.');
+    }
+    const changes = {extendedProperties:{
+      shared:Object.assign(shared,{[FUTURE_HEADER_KEY]:serialised}),
+    }};
+    if (attachment && !masterFiles.some(a => a.fileId === id)) {
+      if (masterFiles.length >= 25) throw new Error('This event has 25 files, the maximum allowed. Remove a file to add another.');
+      changes.attachments = masterFiles.map(a => ({
+        fileUrl:a.fileUrl,title:a.title,mimeType:a.mimeType,
+      })).concat([{fileUrl:attachment.fileUrl,title:attachment.title,mimeType:attachment.mimeType}]);
+    }
+    Calendar.Events.patch(changes,EDITOR_CALENDAR_ID,record.master.id,
+      {sendUpdates:'none',supportsAttachments:Boolean(changes.attachments)});
+    return {saved:true,effectiveFrom:from,eventId:record.master.id,imageId:id};
+  } finally {lock.releaseLock();}
 }
 
 // Remove a Calendar attachment reference only. Drive files are retained:
