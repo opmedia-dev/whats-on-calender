@@ -1189,8 +1189,11 @@ function attachmentList(items){
   }
   if(state.id){
    const scheduled=(state.active?.scheduledImageIds||[]).includes(item.fileId);
-   if(scheduled){
-    if(state.scope==='following'&&item.fileId===state.active?.effectiveHeaderImageId){
+   if(state.scope==='following'){
+    // The Calendar API cannot detach a file from just a future portion of
+    // a repeating series. Hide the effective main picture with a dated
+    // instruction instead; never display a non-working Remove button.
+    if(isImage && item===selected){
      const stop=create('button','attachment-remove','Stop showing');
      stop.type='button';stop.title='Hide this picture from the selected date onwards. The Drive file stays saved.';
      stop.addEventListener('click',function(){
@@ -1200,9 +1203,7 @@ function attachmentList(items){
      });
      actions.append(stop);
     }
-    // Future-only pictures are NOT ordinary Calendar attachments.
-    // They must never use editorRemoveAttachment, which rejects 'following'.
-   }else{
+   }else if(!scheduled){
     const removeButton=create('button','attachment-remove','Remove');
     removeButton.type='button';
     removeButton.setAttribute('aria-label','Remove '+displayTitle+' from this event');
