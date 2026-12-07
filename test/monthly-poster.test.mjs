@@ -166,7 +166,7 @@ test('dedicated save replaces one monthly file, preserves past months and reject
  assert.equal(actions[1].body.attachments.length,1,'replacing a poster removes old attachment from record');
  assert.equal(actions[1].body.attachments[0].mimeType,'application/pdf');
  assert.throws(()=>context.editorSaveMonthlyPoster({
-  month:'2026-11',revision:'r1',attachment:blob('late.png','image/png')}),/has replaced/);
+  month:'2026-11',revision:'r1',attachment:blob('late.png','image/png')}),/was replaced/);
  // All supported raster formats can replace a monthly poster, not just PNG.
  for (const [name,mime] of [
   ['poster.jpg','image/jpeg'],['poster.webp','image/webp'],['poster.gif','image/gif'],
