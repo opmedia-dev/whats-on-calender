@@ -26,7 +26,7 @@ test('website keeps earlier poster, applies new crop from December and continues
     pastDays:62,futureDays:400,maxAttachmentMB:8,
   }));
   const oldId='old-image-012345',newId='new-image-012345';
-  const fileBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64');
+  const fileBytes=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR4nGOsDvzKAANMDEgANwcAWDwBydWBQ9kAAAAASUVORK5CYII=','base64');
   const oldAtt={fileId:oldId,fileUrl:'https://drive.google.com/file/d/'+oldId+'/view',
     title:'Original picture',mimeType:'image/png'};
   const master={id:'recurrence-12345',summary:'Weekly group',
