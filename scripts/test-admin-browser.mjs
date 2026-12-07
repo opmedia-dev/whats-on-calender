@@ -100,7 +100,7 @@ try {
   });
   assert.equal(await page.locator('#monthlyFile').evaluate(el=>el.files.length),0,
     'active SVG content cannot be submitted as a public poster');
-  assert.match(await page.locator('#monthlyStatus').textContent(),/supported image or PDF/);
+  assert.match(await page.locator('#monthlyStatus').textContent(),/SVG files cannot be uploaded/);
   await page.locator('#monthlyFile').setInputFiles([]);
   await page.locator('#monthlyCancel').click();
   assert.equal(await page.locator('#monthlyDialog').isVisible(),false);
